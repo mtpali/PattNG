@@ -1,5 +1,5 @@
 diff --git a/infra/conf/wireguard.go b/infra/conf/wireguard.go
-index f489d387..5f89117a 100644
+index f489d38..5f89117 100644
 --- a/infra/conf/wireguard.go
 +++ b/infra/conf/wireguard.go
 @@ -3,9 +3,12 @@ package conf
@@ -238,7 +238,7 @@ index f489d387..5f89117a 100644
  	config.NoKernelTun = c.NoKernelTun
 diff --git a/infra/conf/wireguard_amnezia_runtime_test.go b/infra/conf/wireguard_amnezia_runtime_test.go
 new file mode 100644
-index 00000000..a6047931
+index 0000000..a604793
 --- /dev/null
 +++ b/infra/conf/wireguard_amnezia_runtime_test.go
 @@ -0,0 +1,58 @@
@@ -302,7 +302,7 @@ index 00000000..a6047931
 +}
 diff --git a/infra/conf/wireguard_amnezia_test.go b/infra/conf/wireguard_amnezia_test.go
 new file mode 100644
-index 00000000..0e351b58
+index 0000000..0e351b5
 --- /dev/null
 +++ b/infra/conf/wireguard_amnezia_test.go
 @@ -0,0 +1,85 @@
@@ -392,7 +392,7 @@ index 00000000..0e351b58
 + if len(legacy.(*wireguard.DeviceConfig).DnsServers) != 0 { t.Fatal("legacy config gained DNS") }
 +}
 diff --git a/proxy/masque/client.go b/proxy/masque/client.go
-index 4987948a..89c2d16e 100644
+index 4987948..89c2d16 100644
 --- a/proxy/masque/client.go
 +++ b/proxy/masque/client.go
 @@ -9,7 +9,7 @@ import (
@@ -405,7 +405,7 @@ index 4987948a..89c2d16e 100644
  	"github.com/xtls/xray-core/common"
  	"github.com/xtls/xray-core/common/buf"
 diff --git a/proxy/masque/server.go b/proxy/masque/server.go
-index db8660d6..c4a8365d 100644
+index db8660d..c4a8365 100644
 --- a/proxy/masque/server.go
 +++ b/proxy/masque/server.go
 @@ -10,7 +10,7 @@ import (
@@ -418,7 +418,7 @@ index db8660d6..c4a8365d 100644
  	"github.com/xtls/xray-core/common"
  	"github.com/xtls/xray-core/common/buf"
 diff --git a/proxy/masque/server_test.go b/proxy/masque/server_test.go
-index e10b6847..eaaf1f0b 100644
+index e10b684..eaaf1f0 100644
 --- a/proxy/masque/server_test.go
 +++ b/proxy/masque/server_test.go
 @@ -18,7 +18,7 @@ import (
@@ -432,7 +432,7 @@ index e10b6847..eaaf1f0b 100644
  type fakeTunnelConn struct {
 diff --git a/proxy/wireguard/amnezia_device_test.go b/proxy/wireguard/amnezia_device_test.go
 new file mode 100644
-index 00000000..22d1a905
+index 0000000..22d1a90
 --- /dev/null
 +++ b/proxy/wireguard/amnezia_device_test.go
 @@ -0,0 +1,57 @@
@@ -495,7 +495,7 @@ index 00000000..22d1a905
 +}
 diff --git a/proxy/wireguard/amnezia_dns_test.go b/proxy/wireguard/amnezia_dns_test.go
 new file mode 100644
-index 00000000..5b6162d3
+index 0000000..5b6162d
 --- /dev/null
 +++ b/proxy/wireguard/amnezia_dns_test.go
 @@ -0,0 +1,16 @@
@@ -517,7 +517,7 @@ index 00000000..5b6162d3
 +}
 diff --git a/proxy/wireguard/amnezia_handshake_test.go b/proxy/wireguard/amnezia_handshake_test.go
 new file mode 100644
-index 00000000..d33cb198
+index 0000000..d33cb19
 --- /dev/null
 +++ b/proxy/wireguard/amnezia_handshake_test.go
 @@ -0,0 +1,132 @@
@@ -655,7 +655,7 @@ index 00000000..d33cb198
 +}
 diff --git a/proxy/wireguard/amnezia_transport_test.go b/proxy/wireguard/amnezia_transport_test.go
 new file mode 100644
-index 00000000..c6a3d717
+index 0000000..c6a3d71
 --- /dev/null
 +++ b/proxy/wireguard/amnezia_transport_test.go
 @@ -0,0 +1,63 @@
@@ -723,7 +723,7 @@ index 00000000..c6a3d717
 + if err:=h.up(context.Background());err==nil{t.Fatal("up after close succeeded")}
 +}
 diff --git a/proxy/wireguard/bind.go b/proxy/wireguard/bind.go
-index ab2596da..d7248c62 100644
+index b9415ab..f0e3104 100644
 --- a/proxy/wireguard/bind.go
 +++ b/proxy/wireguard/bind.go
 @@ -10,9 +10,9 @@ import (
@@ -738,7 +738,7 @@ index ab2596da..d7248c62 100644
  
  type bind struct {
 @@ -20,6 +20,7 @@ type bind struct {
- 	resolveFunc func(host string) (net.IP, error)
+ 	resolveFunc func(ctx context.Context, host string) (net.IP, error)
  	listenFunc  func(ctx context.Context) (net.PacketConn, error)
  	downFunc    func() error
 +	amnezia     bool
@@ -764,7 +764,7 @@ index ab2596da..d7248c62 100644
  			bufs[i][2] = b.reserved[1]
  			bufs[i][3] = b.reserved[2]
 diff --git a/proxy/wireguard/client.go b/proxy/wireguard/client.go
-index 506ec4e9..98da4d8c 100644
+index a207c71..7d30806 100644
 --- a/proxy/wireguard/client.go
 +++ b/proxy/wireguard/client.go
 @@ -10,7 +10,7 @@ import (
@@ -859,7 +859,7 @@ index 506ec4e9..98da4d8c 100644
  func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer internet.Dialer) error {
  	outbounds := session.OutboundsFromContext(ctx)
 diff --git a/proxy/wireguard/config.proto b/proxy/wireguard/config.proto
-index 7aec161f..d24b033b 100644
+index 7aec161..d24b033 100644
 --- a/proxy/wireguard/config.proto
 +++ b/proxy/wireguard/config.proto
 @@ -27,4 +27,8 @@ message DeviceConfig {
@@ -874,7 +874,7 @@ index 7aec161f..d24b033b 100644
 +  repeated string dns_servers = 12;
 +}
 diff --git a/proxy/wireguard/netstack.go b/proxy/wireguard/netstack.go
-index b2b0f4e6..a66295f0 100644
+index b2b0f4e..a66295f 100644
 --- a/proxy/wireguard/netstack.go
 +++ b/proxy/wireguard/netstack.go
 @@ -23,7 +23,7 @@ import (
@@ -887,7 +887,7 @@ index b2b0f4e6..a66295f0 100644
  	"golang.org/x/net/dns/dnsmessage"
  )
 diff --git a/proxy/wireguard/netstack_test.go b/proxy/wireguard/netstack_test.go
-index d64c38d4..77fa2af0 100644
+index d64c38d..77fa2af 100644
 --- a/proxy/wireguard/netstack_test.go
 +++ b/proxy/wireguard/netstack_test.go
 @@ -15,7 +15,7 @@ import (
@@ -900,7 +900,7 @@ index d64c38d4..77fa2af0 100644
  
  type closeHandler struct{}
 diff --git a/proxy/wireguard/server.go b/proxy/wireguard/server.go
-index 0e7ff867..348f3428 100644
+index 0e7ff86..348f342 100644
 --- a/proxy/wireguard/server.go
 +++ b/proxy/wireguard/server.go
 @@ -9,6 +9,8 @@ import (
@@ -922,7 +922,7 @@ index 0e7ff867..348f3428 100644
  
  type Server struct {
 diff --git a/proxy/wireguard/tun_default.go b/proxy/wireguard/tun_default.go
-index edad5545..7e8ed171 100644
+index edad554..7e8ed17 100644
 --- a/proxy/wireguard/tun_default.go
 +++ b/proxy/wireguard/tun_default.go
 @@ -6,7 +6,7 @@ import (
@@ -935,7 +935,7 @@ index edad5545..7e8ed171 100644
  
  func createKernelTun([]netip.Addr, []netip.Addr, int) (tdev tun.Device, tnet *Net, err error) {
 diff --git a/proxy/wireguard/tun_linux.go b/proxy/wireguard/tun_linux.go
-index 4b95e793..5d8dbc2b 100644
+index 4b95e79..5d8dbc2 100644
 --- a/proxy/wireguard/tun_linux.go
 +++ b/proxy/wireguard/tun_linux.go
 @@ -14,10 +14,10 @@ import (

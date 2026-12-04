@@ -3,7 +3,7 @@ name: Build optimized arm64 APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/v2ray-awg-controls]
+    branches: [main, feature/v2ray-awg-controls, feature/v2ray-p78]
     paths-ignore:
       - '**/*.md'
       - 'fastlane/**'
@@ -37,19 +37,19 @@ jobs:
         with:
           log-accepted-android-sdk-licenses: false
           cmdline-tools-version: '14742923'
-          packages: 'platforms;android-37.0 build-tools;37.0.0 platform-tools ndk;30.0.16248370'
+          packages: 'platforms;android-37.1 build-tools;37.0.0 platform-tools ndk;30.0.16248370'
       - uses: actions/cache@v6
         with:
           path: .native-cache
-          key: native-p69-arm64-b70a5a90-0c6e93c5
-      - name: Verify and stage the exact P69 native dependencies
+          key: native-p78-arm64-1d4d1cc8
+      - name: Verify and stage the exact P78 native dependencies
         run: python3 scripts/prepare_native.py
       - uses: actions/cache@v6
         id: awg-cache
         with:
           path: .native-cache/awg/libv2ray.aar
-          key: awg-p69-arm64-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*') }}
-      - name: Build and test AmneziaWG on the P69 core
+          key: awg-p78-arm64-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
+      - name: Build and test AmneziaWG on the P78 core
         if: steps.awg-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
@@ -66,11 +66,11 @@ jobs:
         if: steps.awg-cache.outputs.cache-hit != 'true'
         with:
           path: .native-cache/awg/libv2ray.aar
-          key: awg-p69-arm64-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*') }}
+          key: awg-p78-arm64-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
       - name: Build HEV from the pinned source
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
-          bash compile-hevtun.sh
+          GNUMAKE=make bash compile-hevtun.sh
           cp -r libs/. V2rayNG/app/libs/
       - name: Test and assemble the optimized arm64 release
         working-directory: V2rayNG
@@ -90,6 +90,7 @@ jobs:
           with ZipFile(apks[0]) as apk:
               abis = {p.split('/')[1] for p in apk.namelist() if p.startswith('lib/')}
               assert abis == {'arm64-v8a'}, abis
+              assert b'amneziawg-go/v3' in apk.read('lib/arm64-v8a/libgojni.so')
               for library in ('libgojni.so', 'libaether.so', 'libhev-socks5-tunnel.so', 'libhevsockstun.so', 'libpsiphon-tunnel-core.so', 'liblyrebird.so'):
                   assert f'lib/arm64-v8a/{library}' in apk.namelist(), library
           assert (base / 'mapping/playstoreRelease/mapping.txt').is_file()

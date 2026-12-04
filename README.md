@@ -1,11 +1,11 @@
 # PattNG
 
 This build is maintained in [mtpali/PattNG](https://github.com/mtpali/PattNG), based on
-upstream [2.3.13-P69](https://github.com/patterniha/PattNG/tree/2.3.13-P69)
-(`3b657ff297fbc6570d65a2f4508c59e13f198131`). Upstream licenses and credits are preserved below.
+upstream [2.4.4-P78](https://github.com/patterniha/PattNG/tree/2.4.4-P78)
+(`79e2b783a692e8926a2060bfa4e1dafcf11cbfba`). Upstream licenses and credits are preserved below.
 
 - Application ID: `com.v2ray.ang`.
-- Release: `2.3.13-P69.1`; the delivered APK targets `arm64-v8a` only.
+- Release: `2.4.4-P78.1` (`versionCode` `4000764` in the Play Store flavor). The release build targets `arm64-v8a`.
 - R8 code optimization and resource shrinking are enabled, with Gson/JNI compatibility rules.
 - Policy-group exports use standard GeoIP references. Imported P69 CN/private aliases are
   normalized without changing servers, selectors, fallback tags, DNS settings or custom databases.
@@ -14,24 +14,28 @@ upstream [2.3.13-P69](https://github.com/patterniha/PattNG/tree/2.3.13-P69)
 
 ### Build
 
-Use the checked-in Gradle wrapper, JDK 21, Android platform 37.0, build-tools 37.0.0 and
-NDK 30.0.16248370. Initialize submodules recursively, run `python3 scripts/prepare_native.py`,
-then rebuild HEV using `ABI_FILTERS=arm64-v8a bash compile-hevtun.sh` with `NDK_HOME` set.
-Copy `libs/.` into `V2rayNG/app/libs/` and run from `V2rayNG/`:
+Use JDK 21, the checked-in Gradle wrapper, Android platform 37.1, build-tools 37.0.0,
+NDK 30.0.16248370, Go 1.27 and `protoc`. Initialize submodules recursively.
+Install the `gomobile` and `gobind` versions declared by `AndroidLibXrayLite/go.mod`.
+From the repository root, with `ANDROID_HOME` set:
 
 ```sh
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+export NDK_HOME="$ANDROID_NDK_HOME"
+export ABI_FILTERS=arm64-v8a
+python3 scripts/prepare_native.py
+bash scripts/build-amnezia-libv2ray.sh V2rayNG/app/libs/libv2ray.aar
+GNUMAKE=make bash compile-hevtun.sh
+cp -r libs/. V2rayNG/app/libs/
+cd V2rayNG
 ./gradlew :app:testPlaystoreDebugUnitTest :app:compilePlaystoreDebugKotlin \
   :app:assemblePlaystoreDebug :app:assemblePlaystoreRelease -PABI_FILTERS=arm64-v8a
 ```
 
-The Actions workflow performs the same checks and produces one unsigned release APK.
-Sign it with your own private keystore using `apksigner`; signing keys are never committed.
-The package ID matches official v2rayNG, so installing over that app requires its original
-signing key. Export existing profiles before replacing an installation signed with another key.
-
-The Xray AAR and unchanged Aether/Psiphon/transport binaries are pinned to the P69 release,
-verified with SHA-256, and matched to the recorded native submodule revisions.
-To regenerate launcher resources, install Pillow and run `python3 scripts/generate_launcher_icons.py`.
+The Actions workflow also checks the F-Droid debug build and uploads an unsigned
+ARM64 release APK. Use the existing P69.3 signing key for an in-place update from that release.
+The native setup verifies the P78 APK checksum and submodule revisions. The Xray build
+uses the revision declared by the wrapper and applies the AmneziaWG patches before generating the AAR.
 
 v2rayNG fork for Iranians
 

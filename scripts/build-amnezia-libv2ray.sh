@@ -15,9 +15,13 @@ awg_module="github.com/amnezia-vpn/amneziawg-go/v3"
 awg_version="v3.1.20260828"
 output_aar="$(realpath -m "$1")"
 core_module="github.com/xtls/xray-core"
-core_version="v0.0.0-20261022135025-80febe90cfce"
-core_download_module="github.com/patterniha/xray-core"
-[[ -n "$core_version" ]]
+core_source_pin="$(awk -v module="$core_module" '$1 == "replace" && $2 == module && $3 == "=>" { print $4, $5; exit }' "$android_lib/go.mod")"
+read -r core_download_module core_version <<< "$core_source_pin"
+if [[ -z "$core_download_module" || -z "$core_version" ]]; then
+    echo "Missing pinned Xray fork in AndroidLibXrayLite/go.mod" >&2
+    exit 1
+fi
+wireguard_version="$(awk '$1 == "golang.zx2c4.com/wireguard" { print $2; exit }' "$android_lib/go.mod")"
 task_dir="$(mktemp -d)"
 patched_core="$task_dir/xray-core"
 patched_awg="$task_dir/amneziawg-go"
@@ -60,7 +64,7 @@ patch --batch --forward --fuzz=0 --silent -p1 -d "$patched_core" < "$core_patch"
     cd "$patched_core"
     GOWORK=off go mod edit "-replace=$awg_module=$patched_awg"
     GOWORK=off go mod edit "-require=$awg_module@$awg_version"
-    GOWORK=off go mod edit "-require=golang.zx2c4.com/wireguard@v0.0.0-20260522210424-ecfc5a8d5446"
+    GOWORK=off go mod edit "-require=golang.zx2c4.com/wireguard@$wireguard_version"
     GOWORK=off go mod tidy
     protobuf_version="$(awk '$1 == "google.golang.org/protobuf" { print $2; exit }' go.mod)"
     GOWORK=off go install "google.golang.org/protobuf/cmd/protoc-gen-go@$protobuf_version"
@@ -70,7 +74,7 @@ patch --batch --forward --fuzz=0 --silent -p1 -d "$patched_core" < "$core_patch"
     gofmt -w infra/conf/wireguard*.go proxy/wireguard/*.go
     GOWORK=off go test ./infra/conf -run 'TestAmneziaWG|TestWireGuard' -count=1
     GOWORK=off go test ./proxy/wireguard -count=1
-    # P69 MASQUE shares CreateNetTUN; retain its existing userspace stack and API.
+    # MASQUE shares CreateNetTUN; retain its existing userspace stack and API.
     GOWORK=off go test ./proxy/masque -count=1
     # Stress teardown and packet delivery under the host race detector.
     GOWORK=off go test -race ./proxy/wireguard -run TestAmneziaWG -skip TestAmneziaWGProtectedHandshake -count=10 -timeout=90s
@@ -106,7 +110,7 @@ if [[ "${AWG_TEST_ONLY:-0}" == "1" ]]; then exit 0; fi
     GOWORK=off go mod edit "-replace=$awg_module=$patched_awg"
     GOWORK=off go mod edit "-replace=github.com/xtls/xray-core=$patched_core"
     GOWORK=off go mod tidy
-    GOWORK=off gomobile bind \
+    GOWORK=off GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false" gomobile bind \
         -v \
         -target=android/arm64 \
         -androidapi 29 \

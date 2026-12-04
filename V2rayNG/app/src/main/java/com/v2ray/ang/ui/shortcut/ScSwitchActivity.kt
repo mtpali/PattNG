@@ -14,7 +14,7 @@ import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.core.ToggleAction
 import com.v2ray.ang.handler.SettingsManager
-import com.v2ray.ang.ui.base.BaseComponentActivity
+import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow

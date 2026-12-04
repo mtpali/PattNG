@@ -1,5 +1,7 @@
 package com.v2ray.ang.ui.perappproxy
 
+import com.v2ray.ang.vm.filterPerAppApps
+import com.v2ray.ang.vm.sortPerAppApps
 import com.v2ray.ang.dto.AppInfo
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
