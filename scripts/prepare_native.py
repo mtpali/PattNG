@@ -1,4 +1,4 @@
-"""Stage native inputs and routing databases from the exact upstream P78 release.
+"""Stage native inputs and routing databases from the exact upstream P79 release.
 
 No downloaded executable is run here. The APK is used as a ZIP containing the
 Aether, Psiphon and transport binaries, and the Geo files used by the bundled
@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 NATIVE = ROOT / 'V2rayNG/app/libs'
 ASSETS = ROOT / 'V2rayNG/app/src/main/assets'
 INPUTS = {
-    'pattng-p78-arm64.apk': (
-        'https://github.com/patterniha/PattNG/releases/download/2.4.4-P78/PattNG_2.4.4-P78_arm64-v8a.apk',
-        '1d4d1cc87a3a8a0b5a3507f93c92c296342f6e994e3839803f57ae4b283dcc47',
+    'pattng-p79-arm64.apk': (
+        'https://github.com/patterniha/PattNG/releases/download/2.4.5-P79/PattNG_2.4.5-P79_arm64-v8a.apk',
+        '9aed715686ff35cd076b62783fbe5f3098dc3ca42133086ef48d6d5df051c116',
     ),
 }
 REVISIONS = {
@@ -33,7 +33,7 @@ for name, expected in REVISIONS.items():
     if actual != expected:
         raise SystemExit(f'{name} revision changed; update the verified native inputs before building.')
 
-cache = Path(os.environ.get('PATTNG_NATIVE_CACHE', str(Path(tempfile.gettempdir()) / 'pattng-native-p78')))
+cache = Path(os.environ.get('PATTNG_NATIVE_CACHE', str(Path(tempfile.gettempdir()) / 'pattng-native-p79')))
 cache.mkdir(parents=True, exist_ok=True)
 for name, (url, digest) in INPUTS.items():
     path = cache / name
@@ -45,7 +45,7 @@ for name, (url, digest) in INPUTS.items():
         raise SystemExit(f'SHA-256 verification failed: {name}')
 NATIVE.mkdir(parents=True, exist_ok=True)
 libraries = ('libaether.so', 'libpsiphon-tunnel-core.so', 'liblyrebird.so', 'libhev-socks5-tunnel.so', 'libhevsockstun.so')
-with zipfile.ZipFile(cache / 'pattng-p78-arm64.apk') as apk:
+with zipfile.ZipFile(cache / 'pattng-p79-arm64.apk') as apk:
     for name in libraries:
         target = NATIVE / 'arm64-v8a' / name
         target.parent.mkdir(parents=True, exist_ok=True)

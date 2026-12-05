@@ -66,6 +66,7 @@ class LogcatActivity : BaseComponentActivity() {
                         is LogcatViewModel.LogcatViewModelEvent.ShareLogcat -> {
                             handleShareLogcat(event.uri, event.title)
                         }
+
                         else -> {}
                     }
                 }

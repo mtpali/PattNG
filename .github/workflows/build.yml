@@ -3,7 +3,7 @@ name: Build optimized arm64 APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/v2ray-awg-controls, feature/v2ray-p78]
+    branches: [main, feature/v2ray-awg-controls, feature/v2ray-p78, feature/v2ray-p79]
     paths-ignore:
       - '**/*.md'
       - 'fastlane/**'
@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+          persist-credentials: false
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
@@ -41,15 +42,15 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .native-cache
-          key: native-p78-arm64-1d4d1cc8
-      - name: Verify and stage the exact P78 native dependencies and Geo assets
+          key: native-p79-arm64-9aed7156
+      - name: Verify and stage the exact P79 native dependencies and Geo assets
         run: python3 scripts/prepare_native.py
       - uses: actions/cache@v6
         id: awg-cache
         with:
           path: .native-cache/awg/libv2ray.aar
           key: awg-p78-arm64-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
-      - name: Build and test AmneziaWG on the P78 core
+      - name: Build and test AmneziaWG on the pinned Xray core
         if: steps.awg-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq

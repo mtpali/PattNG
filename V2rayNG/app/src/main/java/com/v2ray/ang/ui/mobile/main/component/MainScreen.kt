@@ -175,9 +175,12 @@ fun MainScreen(
 
     if (showUpdateSubDialog) {
         SubscriptionUpdateDialog(
-            subId = uiState.selectedGroupId,
+            initialSubscriptionId = uiState.selectedGroupId.ifEmpty { null },
             onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
-            onUpdated = { onAction(MainAction.RefreshGroups) },
+            onUpdated = {
+                onAction(MainAction.RefreshGroups)
+                mainViewModel.refreshSelectedGuid()
+            },
             onDismiss = { showUpdateSubDialog = false }
         )
     }

@@ -4,18 +4,18 @@ import com.v2ray.ang.ui.mobile.main.GroupDialogKind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -43,20 +43,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.compose.colorFabActive
+import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.component.ImportMenuAction
+import com.v2ray.ang.ui.mobile.main.component.MainMoreMenuAction
 import com.v2ray.ang.ui.tv.compose.DpadHorizontalDirection
 import com.v2ray.ang.ui.tv.compose.TvIconButton
 import com.v2ray.ang.ui.tv.compose.TvTopBarSearchField
 import com.v2ray.ang.ui.tv.compose.adjacentDpadFocusTarget
-import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.tv.compose.dpadFocusOutline
 import com.v2ray.ang.ui.tv.compose.dpadOrderedFocusNavigation
 import com.v2ray.ang.ui.tv.compose.dpadPopupHorizontalNavigation
 import com.v2ray.ang.ui.tv.compose.dpadTopBarFocusNavigation
 import com.v2ray.ang.ui.tv.compose.dpadVerticalFocusNavigation
-import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
-import com.v2ray.ang.ui.mobile.main.component.ImportMenuAction
-import com.v2ray.ang.ui.mobile.main.MainAction
-import com.v2ray.ang.ui.mobile.main.component.MainMoreMenuAction
 
 internal val tvMoreMenuActions = MainMoreMenuAction.entries - MainMoreMenuAction.DeleteAll
 
@@ -124,7 +124,8 @@ internal fun TvMainTopBar(
                 onDismissRequest = close,
                 scrollState = scrollState,
                 containerColor = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.heightIn(max = maxMenuHeight)
+                modifier = Modifier
+                    .heightIn(max = maxMenuHeight)
                     .dpadPopupHorizontalNavigation(
                         onMovePrevious = { closeAndMove(DpadHorizontalDirection.Previous) },
                         onMoveNext = { closeAndMove(DpadHorizontalDirection.Next) }
@@ -180,15 +181,18 @@ internal fun TvMainTopBar(
                                     containerColor = if (isRunning) colorFabActive else Color.Transparent,
                                     contentColor = if (isRunning) Color.White else null
                                 )
+
                                 TvToolbarAction.Test -> TvIconButton(
                                     painterResource(R.drawable.ic_stopwatch_24dp), stringResource(R.string.connection_test_pending),
                                     { onAction(MainAction.TestCurrentServer) },
                                     moveDownModifier.dpadOrderedFocusNavigation(focus, focusOrder), focus
                                 )
+
                                 TvToolbarAction.Search -> TvIconButton(
                                     painterResource(R.drawable.ic_search_24dp), stringResource(R.string.menu_item_search),
                                     onSearchOpen, moveDownModifier.dpadOrderedFocusNavigation(focus, focusOrder), focus
                                 )
+
                                 TvToolbarAction.Add -> MenuButton(
                                     painterResource(R.drawable.ic_add_24dp), stringResource(R.string.menu_item_add_config), focus
                                 ) { close ->
@@ -204,6 +208,7 @@ internal fun TvMainTopBar(
                                     { onAction(MainAction.RestartService) },
                                     moveDownModifier.dpadOrderedFocusNavigation(focus, focusOrder), focus
                                 )
+
                                 TvToolbarAction.More -> MenuButton(
                                     painterResource(R.drawable.ic_more_vert_24dp), stringResource(R.string.action_more), focus
                                 ) { close ->
@@ -234,7 +239,9 @@ internal fun TvMainTopBar(
 private fun TvMenuItem(labelRes: Int, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(stringResource(labelRes)) },
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp).dpadFocusOutline(cornerRadius = 10.dp),
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .dpadFocusOutline(cornerRadius = 10.dp),
         onClick = onClick
     )
 }

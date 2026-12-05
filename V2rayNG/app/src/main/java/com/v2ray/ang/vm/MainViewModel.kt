@@ -405,7 +405,6 @@ class MainViewModel(
             MainAction.RefreshServiceState -> { queryServiceState(); refreshUsage() }
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestRealAllServers -> testAllRealPing()
-            MainAction.CancelTesting -> cancelAllPing()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -1380,7 +1379,6 @@ class MainViewModel(
         subscriptionId: String,
         updateUI: Boolean
     ): Pair<Int, Int> = dataSource.importBatchConfig(server, subscriptionId, updateUI)
-
 
 
     private fun shareNonCustomConfigsToClipboard(guids: List<String>): Int =

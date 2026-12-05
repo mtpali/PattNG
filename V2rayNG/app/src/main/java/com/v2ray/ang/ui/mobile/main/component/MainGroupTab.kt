@@ -34,8 +34,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -155,6 +155,7 @@ private fun EqualOrNaturalTabsLayout(
                 val extra = (availablePx - gaps - natural.sum()) / count
                 natural.map { it + extra }
             }
+
             else -> natural
         }
 

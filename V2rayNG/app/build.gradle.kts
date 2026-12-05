@@ -18,8 +18,8 @@ android {
         applicationId = "com.v2ray.ang"
         minSdk = 29
         targetSdk = 37
-        versionCode = 767
-        versionName = (project.findProperty("pattngVersion") as? String)?.takeIf { it.isNotBlank() } ?: "2.4.4-P78.4"
+        versionCode = 768
+        versionName = (project.findProperty("pattngVersion") as? String)?.takeIf { it.isNotBlank() } ?: "2.4.5-P79.1"
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {
