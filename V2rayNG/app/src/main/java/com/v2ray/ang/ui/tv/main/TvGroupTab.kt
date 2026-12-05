@@ -71,10 +71,10 @@ internal fun TvGroupTabBar(
                     requestFocus = requestFocus
                 )
                 .dpadVerticalFocusNavigation(onMoveUp = onMoveUp, onMoveDown = { false })
-            val servers by remember(group.id, mainViewModel) { mainViewModel.serversForGroup(group.id) }.collectAsStateWithLifecycle()
+            val count by remember(group.id, mainViewModel) { mainViewModel.serverCountForGroup(group.id) }.collectAsStateWithLifecycle()
             TvGroupTabItem(
                 group = group,
-                count = servers.size,
+                count = count,
                 selected = index == selectedIndex,
                 modifier = tabModifier,
                 onClick = { onSelectGroup(group.id) }

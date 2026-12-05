@@ -136,7 +136,7 @@ class MainViewModel(
     private val groupDeletionMutex = Mutex()
     private val groupDataCache = mutableMapOf<String, List<ServersCache>>()
     private val groupUiFlows = ConcurrentHashMap<String, MutableStateFlow<ServerGroupUiState>>()
-    private val groupServerFlows = ConcurrentHashMap<String, StateFlow<List<ServersCache>>>()
+    private val groupServerCounts = ConcurrentHashMap<String, StateFlow<Int>>()
     private val groupLoadMutexes = ConcurrentHashMap<String, Mutex>()
     private val serverOrderPersistenceJobs = mutableMapOf<String, Job>()
 
@@ -367,15 +367,15 @@ class MainViewModel(
     }
 
     // ---------- Public state accessors ----------
-    fun serversForGroup(groupId: String): StateFlow<List<ServersCache>> =
-        groupServerFlows.computeIfAbsent(groupId) {
+    fun serverCountForGroup(groupId: String): StateFlow<Int> =
+        groupServerCounts.computeIfAbsent(groupId) {
             val groupState = mutableServerGroupState(groupId)
             groupState
-                .map { it.servers }
+                .map { it.servers.size }
                 .stateIn(
                     scope = viewModelScope,
                     started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
-                    initialValue = groupState.value.servers,
+                    initialValue = groupState.value.servers.size,
                 )
         }
 
@@ -710,7 +710,7 @@ class MainViewModel(
                 }
                 val validIds = groups.mapTo(HashSet()) { it.id }
                 groupUiFlows.keys.removeAll { it !in validIds }
-                groupServerFlows.keys.removeAll { it !in validIds }
+                groupServerCounts.keys.removeAll { it !in validIds }
                 groupLoadMutexes.keys.removeAll { it !in validIds }
 
                 val selectedGuid = getSelectServer()

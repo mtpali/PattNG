@@ -57,9 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.vm.MainViewModel
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 private val TAB_BAR_PADDING = 3.dp
 private val TAB_SPACING = 2.dp
@@ -109,13 +107,10 @@ fun GroupTabBar(
                             val count = if (group.id.isEmpty()) {
                                 0
                             } else {
-                                val groupState = remember(group.id, mainViewModel) {
-                                    mainViewModel.serverGroupState(group.id)
+                                val counts = remember(group.id, mainViewModel) {
+                                    mainViewModel.serverCountForGroup(group.id)
                                 }
-                                val counts = remember(groupState) {
-                                    groupState.map { it.servers.size }.distinctUntilChanged()
-                                }
-                                counts.collectAsStateWithLifecycle(initialValue = groupState.value.servers.size).value
+                                counts.collectAsStateWithLifecycle().value
                             }
                             GroupTabItem(
                                 group = group,
