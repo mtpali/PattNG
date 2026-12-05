@@ -109,8 +109,9 @@ fun MainScreen(
         pageCount = { groups.size.coerceAtLeast(1) }
     )
 
-    val groupIds = groups.map { it.id }
+    val groupIds = remember(groups) { groups.map { it.id } }
     val latestGroupIds by rememberUpdatedState(groupIds)
+    val latestSelectedGroupId by rememberUpdatedState(uiState.selectedGroupId)
     val latestOnAction by rememberUpdatedState(onAction)
     var previousGroupIds by remember { mutableStateOf(emptyList<String>()) }
     // Height of the floating connection bar, so the server lists can scroll clear of it.
@@ -125,15 +126,15 @@ fun MainScreen(
                 // A deletion changes page numbers. Align to the selected ID before reporting swipes.
                 pagerState.scrollToPage(selectedIndex)
                 previousGroupIds = groupIds
-            } else {
-                pagerState.navigateToPageOptimized(selectedIndex)
+            } else if (pagerState.settledPage != selectedIndex || pagerState.isScrollInProgress) {
+                pagerState.scrollToPage(selectedIndex)
             }
         }.join()
         snapshotFlow { pagerState.settledPage }
             .drop(1)
             .collect { page ->
                 if (groupIds == latestGroupIds) {
-                    groupIds.getOrNull(page)?.let { groupId ->
+                    groupIds.getOrNull(page)?.takeIf { it != latestSelectedGroupId }?.let { groupId ->
                         latestOnAction(MainAction.SelectGroup(groupId))
                     }
                 }

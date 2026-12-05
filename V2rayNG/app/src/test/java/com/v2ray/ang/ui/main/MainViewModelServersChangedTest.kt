@@ -69,6 +69,7 @@ class MainViewModelServersChangedTest {
 
         @Volatile
         var serverGuids = listOf("a", "b")
+        val subscriptionListReads = AtomicInteger()
 
         /** Whether the list of every group, its id empty, is shown too, as the setting has it. */
         @Volatile
@@ -167,6 +168,7 @@ class MainViewModelServersChangedTest {
         val listReadHeld = CompletableDeferred<Unit>()
 
         override fun getServerGuidList(groupId: String): List<String> {
+            if (groupId == SUB) subscriptionListReads.incrementAndGet()
             holdNextListRead?.let { gate ->
                 holdNextListRead = null
                 listReadHeld.complete(Unit)
@@ -260,6 +262,24 @@ class MainViewModelServersChangedTest {
         source.events.send(MainServiceEvent.ServersChanged)
 
         viewModel.awaitServers("a", "c", "d")
+    }
+
+    @Test
+    fun switchingBackToALoadedSubscriptionReusesItsProfilesUntilRefresh() = runBlocking {
+        val source = FakeSource().apply { showAllGroup = true }
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b", groupId = SUB)
+        withTimeout(5_000) { viewModel.subscriptionIdChanged("")!!.join() }
+
+        val reads = source.subscriptionListReads.get()
+        withTimeout(5_000) { viewModel.subscriptionIdChanged(SUB)!!.join() }
+        assertEquals(reads, source.subscriptionListReads.get())
+        assertEquals(listOf("a", "b"), viewModel.shownServers())
+
+        source.serverGuids = listOf("b", "c")
+        source.events.send(MainServiceEvent.ServersChanged)
+        viewModel.awaitServers("b", "c", groupId = SUB)
+        assertTrue(source.subscriptionListReads.get() > reads)
     }
 
     @Test

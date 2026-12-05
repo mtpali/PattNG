@@ -56,10 +56,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
-import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.vm.MainViewModel
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val TAB_BAR_PADDING = 3.dp
 private val TAB_SPACING = 2.dp
@@ -106,13 +106,21 @@ fun GroupTabBar(
                 EqualOrNaturalTabsLayout(availablePx = availablePx) {
                     groups.forEach { group ->
                         key(group.id) {
-                            val serverFlow = remember(group.id, mainViewModel) {
-                                mainViewModel.serversForGroup(group.id)
+                            val count = if (group.id.isEmpty()) {
+                                0
+                            } else {
+                                val groupState = remember(group.id, mainViewModel) {
+                                    mainViewModel.serverGroupState(group.id)
+                                }
+                                val counts = remember(groupState) {
+                                    groupState.map { it.servers.size }.distinctUntilChanged()
+                                }
+                                counts.collectAsStateWithLifecycle(initialValue = groupState.value.servers.size).value
                             }
                             GroupTabItem(
                                 group = group,
                                 selected = group.id == selectedGroupId,
-                                serverFlow = serverFlow,
+                                count = count,
                                 onClick = { onTabClick(group.id) },
                                 onMenu = { mainViewModel.onAction(MainAction.ShowGroupDialog(group.id, GroupDialogKind.Menu)) },
                                 onDelete = { mainViewModel.onAction(MainAction.DeleteGroup(group.id)) }
@@ -173,7 +181,7 @@ private fun EqualOrNaturalTabsLayout(
 private fun GroupTabItem(
     group: GroupMapItem,
     selected: Boolean,
-    serverFlow: StateFlow<List<ServersCache>>,
+    count: Int,
     onClick: () -> Unit,
     onMenu: () -> Unit,
     onDelete: () -> Unit,
@@ -181,9 +189,6 @@ private fun GroupTabItem(
     val menuLabel = stringResource(R.string.group_operations)
     val deleteLabel = stringResource(R.string.action_delete)
     val isSubscription = group.id.isNotEmpty()
-    val servers by serverFlow.collectAsStateWithLifecycle()
-    // The default group (empty id) never showed a count.
-    val count = if (group.id.isEmpty()) 0 else servers.size
     val colors = MaterialTheme.colorScheme
     val bringIntoView = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }

@@ -506,9 +506,14 @@ class MainViewModel(
         forceRefresh: Boolean = false
     ): GroupReading {
         val loadMutex = groupLoadMutexes.computeIfAbsent(groupId) { Mutex() }
-        return loadMutex.withLock {
+        return loadMutex.withLock load@{
             if (!forceRefresh) {
-                cacheMutex.withLock { groupDataCache[groupId]?.let { return@withLock it } }
+                val cached = cacheMutex.withLock {
+                    groupDataCache[groupId]?.let { servers ->
+                        GroupReading(servers, settledMoves.getOrDefault(groupId, 0), readingNumbers.getOrDefault(groupId, 0))
+                    }
+                }
+                if (cached != null) return@load cached
             }
             val servers = buildServersCache(getServerGuidList(groupId))
             currentCoroutineContext().ensureActive()
@@ -997,15 +1002,15 @@ class MainViewModel(
         subs.forEach { sortByTestResultsForSub(it) }
     }
 
-    fun subscriptionIdChanged(id: String) {
-        if (_uiState.value.groups.none { it.id == id }) return
+    fun subscriptionIdChanged(id: String): Job? {
+        if (_uiState.value.groups.none { it.id == id }) return null
         mutableServerGroupState(id)
         if (uiState.value.selectedGroupId != id) {
             setSelectedSubscriptionId(id)
             _uiState.update { it.copy(selectedGroupId = id) }
         }
         selectedGroupLoadJob?.cancel()
-        selectedGroupLoadJob = viewModelScope.launch(ioDispatcher) {
+        return viewModelScope.launch(ioDispatcher) {
             try {
                 updateGroupUi(id, loadGroup(id))
             } catch (cancelled: CancellationException) {
@@ -1013,7 +1018,7 @@ class MainViewModel(
             } catch (error: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to load selected group: $id", error)
             }
-        }
+        }.also { selectedGroupLoadJob = it }
     }
 
     fun reloadAllGroups(groupIds: List<String>) {

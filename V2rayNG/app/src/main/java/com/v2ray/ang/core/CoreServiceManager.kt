@@ -372,11 +372,11 @@ object CoreServiceManager {
         if (dialerAddr.isNotNullEmpty()) {
             CoreNativeManager.reconcileBrowserDialer(dialerAddr)
         }
-        val runtimeContent = ProfileTrafficCounter.prepare(content)
+        val runtimeConfig = ProfileTrafficCounter.prepare(content)
         trafficGuid = guid
         trafficGeneration = MmkvManager.readTraffic().generation
-        trafficTags = ProfileTrafficCounter.tags(runtimeContent)
-        coreController.startLoop(runtimeContent, tunFd)
+        trafficTags = runtimeConfig.tags
+        coreController.startLoop(runtimeConfig.content, tunFd)
 
         if (!isRunning()) {
             error("Core failed to start")

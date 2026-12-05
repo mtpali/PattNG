@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -43,17 +44,20 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun loadLogcat() {
+        if (isLoading.value) return
         launchLoading {
             try {
-                val lst = LinkedHashSet<String>()
-                lst.add("logcat")
-                lst.add("-d")
-                lst.add("-v")
-                lst.add("time")
-                lst.add("-s")
-                lst.add("GoLog,${AppConfig.ANG_PACKAGE},AndroidRuntime,System.err")
-                val process = Runtime.getRuntime().exec(lst.toTypedArray())
-                val allText = process.inputStream.bufferedReader().use { it.readLines() }.reversed()
+                val allText = withContext(Dispatchers.IO) {
+                    val process = ProcessBuilder(
+                        "logcat", "-d", "-v", "time", "-s",
+                        "GoLog", AppConfig.ANG_PACKAGE, "AndroidRuntime", "System.err",
+                    ).start()
+                    try {
+                        process.inputStream.bufferedReader().use { it.readLines() }.asReversed()
+                    } finally {
+                        process.destroy()
+                    }
+                }
 
                 logsetsAll.clear()
                 logsetsAll.addAll(allText)

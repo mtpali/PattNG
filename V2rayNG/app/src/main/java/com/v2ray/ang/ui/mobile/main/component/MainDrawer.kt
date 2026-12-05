@@ -64,7 +64,15 @@ internal val drawerItems = primaryDrawerItems + listOf(
     MainDestination.About,
 )
 
-private val mobileDrawerItems = primaryDrawerItems + MainDestination.BackupRestore
+private val mobileDrawerItems = listOf(
+    MainDestination.Subscriptions,
+    MainDestination.PerAppProxy,
+    MainDestination.Routing,
+    MainDestination.UserAssets,
+    MainDestination.Logcat,
+    MainDestination.Settings,
+    MainDestination.BackupRestore,
+)
 
 @Composable
 fun MainDrawerContent(drawerState: DrawerState, onNavigate: (MainDestination) -> Unit, uiState: MainUiState, onAction: (MainAction) -> Unit) {

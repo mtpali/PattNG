@@ -9,17 +9,18 @@ import com.v2ray.ang.dto.entities.ProfileTraffic
 internal object ProfileTrafficCounter {
     private val localProtocols = setOf("freedom", "blackhole", "dns", "loopback")
 
-    fun prepare(content: String): String {
+    data class PreparedConfig(val content: String, val tags: Set<String>)
+
+    fun prepare(content: String): PreparedConfig {
         val json = JsonParser.parseString(content).asJsonObject
         if (!json.has("stats") || json["stats"].isJsonNull) json.add("stats", JsonObject())
         val policy = json.objectOrCreate("policy")
         val system = policy.objectOrCreate("system")
         system.addProperty("statsOutboundUplink", true)
         system.addProperty("statsOutboundDownlink", true)
-        val outbounds = json.getAsJsonArray("outbounds") ?: return json.toString()
-        val used = outbounds.mapNotNull { it.asJsonObject.string("tag") }.toMutableSet()
-        outbounds.forEachIndexed { index, element ->
-            val outbound = element.asJsonObject
+        val outbounds = json.getAsJsonArray("outbounds")?.map { it.asJsonObject }.orEmpty()
+        val used = outbounds.mapNotNull { it.string("tag") }.toMutableSet()
+        outbounds.forEachIndexed { index, outbound ->
             if (outbound.string("tag").isNullOrBlank()) {
                 var tag = "usage-outbound-$index"
                 while (tag in used) tag += "-"
@@ -27,12 +28,10 @@ internal object ProfileTrafficCounter {
                 outbound.addProperty("tag", tag)
             }
         }
-        return json.toString()
+        return PreparedConfig(json.toString(), countedTags(outbounds))
     }
 
-    fun tags(content: String): Set<String> {
-        val outbounds = JsonParser.parseString(content).asJsonObject.getAsJsonArray("outbounds")
-            ?.map { it.asJsonObject }.orEmpty()
+    private fun countedTags(outbounds: List<JsonObject>): Set<String> {
         // A detour's counters contain the same logical bytes as its caller's counters.
         val hops = outbounds.flatMap { outbound ->
             listOfNotNull(outbound.existingObject("proxySettings")?.string("tag"),

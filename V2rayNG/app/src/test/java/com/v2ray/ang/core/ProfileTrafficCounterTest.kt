@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 class ProfileTrafficCounterTest {
     @Test fun customProfilesGetCountersInEveryModeWithoutLosingPolicy() {
         val content = """{"policy":{"levels":{"0":{"handshake":9}},"system":{"statsInboundUplink":true}},"outbounds":[{"protocol":"vless","tag":"custom"}]}"""
-        val json = JsonParser.parseString(ProfileTrafficCounter.prepare(content)).asJsonObject
+        val json = JsonParser.parseString(ProfileTrafficCounter.prepare(content).content).asJsonObject
         assertTrue(json.has("stats"))
         assertTrue(json.getAsJsonObject("policy").getAsJsonObject("system")["statsOutboundDownlink"].asBoolean)
         assertTrue(json.getAsJsonObject("policy").getAsJsonObject("system")["statsInboundUplink"].asBoolean)
@@ -17,21 +17,21 @@ class ProfileTrafficCounterTest {
     }
     @Test fun untaggedCustomOutboundsGetUniqueTags() {
         val prepared = ProfileTrafficCounter.prepare("""{"policy":null,"stats":null,"outbounds":[{"protocol":"wireguard"},{"protocol":"vless","tag":"usage-outbound-0"}]}""")
-        assertEquals(setOf("usage-outbound-0-", "usage-outbound-0"), ProfileTrafficCounter.tags(prepared))
+        assertEquals(setOf("usage-outbound-0-", "usage-outbound-0"), prepared.tags)
     }
     @Test fun balancerMembersAreCountedAndDirectIsExcluded() {
         val content = """{"outbounds":[{"protocol":"blackhole","tag":"proxy"},{"protocol":"vless","tag":"proxy-proxy-a-0"},{"protocol":"wireguard","tag":"proxy-proxy-b-1"},{"protocol":"freedom","tag":"direct"},{"protocol":"dns","tag":"dns"}]}"""
-        val tags = ProfileTrafficCounter.tags(content)
+        val tags = ProfileTrafficCounter.prepare(content).tags
         assertEquals(ProfileTraffic(30, 90), ProfileTrafficCounter.total(listOf(
             OutboundTrafficStat("proxy-proxy-a-0", "uplink", 10), OutboundTrafficStat("proxy-proxy-b-1", "uplink", 20),
             OutboundTrafficStat("proxy-proxy-b-1", "downlink", 90), OutboundTrafficStat("direct", "uplink", 1000)), tags))
     }
     @Test fun chainedOutboundsAreNotCountedTwice() {
         val content = """{"outbounds":[{"protocol":"vless","tag":"proxy","streamSettings":{"sockopt":{"dialerProxy":"hop"}}},{"protocol":"socks","tag":"hop","proxySettings":{"tag":"last"}},{"protocol":"vless","tag":"last"}]}"""
-        assertEquals(setOf("proxy"), ProfileTrafficCounter.tags(content))
+        assertEquals(setOf("proxy"), ProfileTrafficCounter.prepare(content).tags)
     }
     @Test fun nullOptionalSectionsAreAccepted() {
-        assertEquals(setOf("custom"), ProfileTrafficCounter.tags("""{"outbounds":[{"tag":"custom","protocol":"trojan","proxySettings":null,"streamSettings":null}]}"""))
+        assertEquals(setOf("custom"), ProfileTrafficCounter.prepare("""{"outbounds":[{"tag":"custom","protocol":"trojan","proxySettings":null,"streamSettings":null}]}""").tags)
     }
     @Test fun overflowAndMalformedDirectionsCannotCorruptTotals() {
         val stats = listOf(OutboundTrafficStat("proxy", "uplink", Long.MAX_VALUE), OutboundTrafficStat("proxy", "uplink", 50),
@@ -41,6 +41,6 @@ class ProfileTrafficCounterTest {
 
     @Test fun nullTagsAndOptionalDetourFieldsDoNotBreakValidCustomProfiles() {
         val prepared = ProfileTrafficCounter.prepare("""{"outbounds":[{"tag":null,"protocol":"vless","proxySettings":{"tag":null},"streamSettings":{"sockopt":{"dialerProxy":null}}}]}""")
-        assertEquals(setOf("usage-outbound-0"), ProfileTrafficCounter.tags(prepared))
+        assertEquals(setOf("usage-outbound-0"), prepared.tags)
     }
 }

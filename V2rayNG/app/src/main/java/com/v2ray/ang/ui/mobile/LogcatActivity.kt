@@ -55,6 +55,7 @@ class LogcatActivity : BaseComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         observeViewModel()
+        if (savedInstanceState == null) viewModel.loadLogcat()
     }
 
     private fun observeViewModel() {
