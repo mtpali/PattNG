@@ -16,10 +16,10 @@ android {
 
     defaultConfig {
         applicationId = "com.v2ray.ang"
-        minSdk = 29
+        minSdk = 28
         targetSdk = 37
         versionCode = 768
-        versionName = (project.findProperty("pattngVersion") as? String)?.takeIf { it.isNotBlank() } ?: "2.4.5-P79.1"
+        versionName = (project.findProperty("pattngVersion") as? String)?.takeIf { it.isNotBlank() } ?: "2.4.5-P79.1-android9"
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {

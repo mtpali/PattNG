@@ -112,8 +112,8 @@ if [[ "${AWG_TEST_ONLY:-0}" == "1" ]]; then exit 0; fi
     GOWORK=off go mod tidy
     GOWORK=off GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false" gomobile bind \
         -v \
-        -target=android/arm64 \
-        -androidapi 29 \
+        -target=android/arm \
+        -androidapi 28 \
         -trimpath \
         "-ldflags=-s -w -buildid= -checklinkname=0" \
         -o "$output_aar" \

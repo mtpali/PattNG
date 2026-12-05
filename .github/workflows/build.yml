@@ -1,9 +1,9 @@
-name: Build optimized arm64 APK
+name: Build optimized armv7 APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/v2ray-awg-controls, feature/v2ray-p78, feature/v2ray-p79]
+    branches: [feature/v2ray-p79-armv7-android9]
     paths-ignore:
       - '**/*.md'
       - 'fastlane/**'
@@ -12,15 +12,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: arm64-${{ github.ref }}
+  group: armv7-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
-      ABI_FILTERS: arm64-v8a
+      ABI_FILTERS: armeabi-v7a
       PATTNG_NATIVE_CACHE: ${{ github.workspace }}/.native-cache
     steps:
       - uses: actions/checkout@v7
@@ -42,14 +42,14 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .native-cache
-          key: native-p79-arm64-9aed7156
+          key: native-p79-armv7-4e337f76
       - name: Verify and stage the exact P79 native dependencies and Geo assets
         run: python3 scripts/prepare_native.py
       - uses: actions/cache@v6
         id: awg-cache
         with:
           path: .native-cache/awg/libv2ray.aar
-          key: awg-p78-arm64-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
+          key: awg-p79-armv7-api28-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
       - name: Build and test AmneziaWG on the pinned Xray core
         if: steps.awg-cache.outputs.cache-hit != 'true'
         run: |
@@ -60,42 +60,63 @@ jobs:
           go install "golang.org/x/mobile/cmd/gobind@$mobile_version"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
           gomobile init
-          AWG_TEST_ARM64=1 bash scripts/build-amnezia-libv2ray.sh "$PATTNG_NATIVE_CACHE/awg/libv2ray.aar"
-      - name: Stage the ARM64 AmneziaWG core
+          AWG_TEST_ARMV7=1 bash scripts/build-amnezia-libv2ray.sh "$PATTNG_NATIVE_CACHE/awg/libv2ray.aar"
+      - name: Stage the ARMv7 AmneziaWG core
         run: cp .native-cache/awg/libv2ray.aar V2rayNG/app/libs/libv2ray.aar
       - uses: actions/cache/save@v6
         if: steps.awg-cache.outputs.cache-hit != 'true'
         with:
           path: .native-cache/awg/libv2ray.aar
-          key: awg-p78-arm64-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
+          key: awg-p79-armv7-api28-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
       - name: Build HEV from the pinned source
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
           GNUMAKE=make bash compile-hevtun.sh
           cp -r libs/. V2rayNG/app/libs/
-      - name: Test and assemble the optimized arm64 release
+      - name: Build Aether for Android API 28
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+          rustup target add armv7-linux-androideabi
+          bash compile-aether.sh
+          cp -r libs-aether/. V2rayNG/app/libs/
+      - name: Test and assemble the optimized armv7 release
         working-directory: V2rayNG
         run: |
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           chmod +x gradlew
-          ./gradlew :app:testPlaystoreDebugUnitTest --tests 'com.v2ray.ang.ui.main.MainSubscriptionInfoTest' --tests 'com.v2ray.ang.core.ProfileTrafficTest' --tests 'com.v2ray.ang.handler.SubscriptionImportNamesTest' --tests 'com.v2ray.ang.handler.RetiredBackupMigrationTest' --tests 'com.v2ray.ang.ui.perappproxy.PerAppListTest' --tests 'com.v2ray.ang.util.AppManagerUtilTest' --tests 'com.v2ray.ang.core.AetherDelayTesterTest' -PABI_FILTERS=arm64-v8a --no-daemon
-          ./gradlew :app:testPlaystoreDebugUnitTest :app:compilePlaystoreDebugKotlin :app:assemblePlaystoreDebug :app:assemblePlaystoreRelease :app:lintPlaystoreDebug :app:testFdroidDebugUnitTest :app:compileFdroidDebugKotlin :app:assembleFdroidDebug :app:lintFdroidDebug -PABI_FILTERS=arm64-v8a --no-daemon
+          ./gradlew :app:testPlaystoreDebugUnitTest --tests 'com.v2ray.ang.ui.main.MainSubscriptionInfoTest' --tests 'com.v2ray.ang.core.ProfileTrafficTest' --tests 'com.v2ray.ang.handler.SubscriptionImportNamesTest' --tests 'com.v2ray.ang.handler.RetiredBackupMigrationTest' --tests 'com.v2ray.ang.ui.perappproxy.PerAppListTest' --tests 'com.v2ray.ang.util.AppManagerUtilTest' --tests 'com.v2ray.ang.core.AetherDelayTesterTest' -PABI_FILTERS=armeabi-v7a --no-daemon
+          ./gradlew :app:testPlaystoreDebugUnitTest :app:compilePlaystoreDebugKotlin :app:assemblePlaystoreDebug :app:assemblePlaystoreRelease :app:lintPlaystoreDebug :app:testFdroidDebugUnitTest :app:compileFdroidDebugKotlin :app:assembleFdroidDebug :app:lintFdroidDebug -PABI_FILTERS=armeabi-v7a --no-daemon
       - name: Verify APK architecture, Geo assets and R8 outputs
         run: |
           python3 - <<'PYAPK'
           from pathlib import Path
+          import os
+          import re
+          import subprocess
+          from tempfile import TemporaryDirectory
           from zipfile import ZipFile
           base = Path('V2rayNG/app/build/outputs')
           apks = list((base / 'apk/playstore/release').glob('*.apk'))
           assert len(apks) == 1, apks
           with ZipFile(apks[0]) as apk:
               abis = {p.split('/')[1] for p in apk.namelist() if p.startswith('lib/')}
-              assert abis == {'arm64-v8a'}, abis
-              assert b'amneziawg-go/v3' in apk.read('lib/arm64-v8a/libgojni.so')
+              assert abis == {'armeabi-v7a'}, abis
+              assert b'amneziawg-go/v3' in apk.read('lib/armeabi-v7a/libgojni.so')
               for library in ('libgojni.so', 'libaether.so', 'libhev-socks5-tunnel.so', 'libhevsockstun.so', 'libpsiphon-tunnel-core.so', 'liblyrebird.so'):
-                  assert f'lib/arm64-v8a/{library}' in apk.namelist(), library
+                  binary = apk.read(f'lib/armeabi-v7a/{library}')
+                  assert binary[:6] == b'\x7fELF\x01\x01' and int.from_bytes(binary[18:20], 'little') == 40, library
+                  if library in ('libgojni.so', 'libaether.so', 'libhev-socks5-tunnel.so', 'libhevsockstun.so'):
+                      with TemporaryDirectory() as work:
+                          elf = Path(work) / library
+                          elf.write_bytes(binary)
+                          note = subprocess.check_output(['readelf', '-nW', elf], text=True)
+                          api = re.search(r'description data: ((?:[0-9a-f]{2} ){3}[0-9a-f]{2})', note)
+                          assert api and int.from_bytes(bytes.fromhex(api[1]), 'little') <= 28, (library, note)
               for name in ('geoip.dat', 'geosite.dat', 'geoip-only-cn-private.dat'):
                   assert apk.getinfo(f'assets/{name}').file_size > 0, name
+          aapt2 = Path(os.environ['ANDROID_HOME']) / 'build-tools/37.0.0/aapt2'
+          badging = subprocess.check_output([aapt2, 'dump', 'badging', apks[0]], text=True)
+          assert "minSdkVersion:'28'" in badging or "sdkVersion:'28'" in badging
           assert (base / 'mapping/playstoreRelease/mapping.txt').is_file()
           assert (base / 'mapping/playstoreRelease/usage.txt').is_file()
           PYAPK
@@ -112,7 +133,7 @@ jobs:
           path: verification-tools/
       - uses: actions/upload-artifact@v7
         with:
-          name: PattNG-arm64-release-unsigned
+          name: PattNG-armv7-release-unsigned
           if-no-files-found: error
           path: V2rayNG/app/build/outputs/apk/playstore/release/*.apk
       - uses: actions/upload-artifact@v7
