@@ -1,4 +1,4 @@
-"""Stage native inputs and routing databases from the exact upstream P79 release.
+"""Stage native inputs and routing databases from the exact upstream P80 release.
 
 No downloaded executable is run here. The APK is used as a ZIP containing the
 Aether, Psiphon and transport binaries, and the Geo files used by the bundled
@@ -18,13 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 NATIVE = ROOT / 'V2rayNG/app/libs'
 ASSETS = ROOT / 'V2rayNG/app/src/main/assets'
 INPUTS = {
-    'pattng-p79-arm64.apk': (
-        'https://github.com/patterniha/PattNG/releases/download/2.4.5-P79/PattNG_2.4.5-P79_arm64-v8a.apk',
-        '9aed715686ff35cd076b62783fbe5f3098dc3ca42133086ef48d6d5df051c116',
+    'pattng-p80-arm64.apk': (
+        'https://github.com/patterniha/PattNG/releases/download/2.4.5-P80/PattNG_2.4.5-P80_arm64-v8a.apk',
+        '292e1d44c85542b1e1dba797d9474841ee140f880dc91b2ef21fa1200908aa98',
     ),
 }
 REVISIONS = {
-    'AndroidLibXrayLite': '21404f2ab5732072b6fde1607366e82a050dadf4',
+    'AndroidLibXrayLite': 'a746c541507207d83c06f1b3215fba017bb52e7e',
     'aether': 'd58f9d568083129ce2c767c85054021eb3ee6a38',
     'hev-socks5-tunnel': '75dbc1e9ace6c70d3d1b94df7c283efe1de7effc',
 }
@@ -33,7 +33,7 @@ for name, expected in REVISIONS.items():
     if actual != expected:
         raise SystemExit(f'{name} revision changed; update the verified native inputs before building.')
 
-cache = Path(os.environ.get('PATTNG_NATIVE_CACHE', str(Path(tempfile.gettempdir()) / 'pattng-native-p79')))
+cache = Path(os.environ.get('PATTNG_NATIVE_CACHE', str(Path(tempfile.gettempdir()) / 'pattng-native-p80')))
 cache.mkdir(parents=True, exist_ok=True)
 for name, (url, digest) in INPUTS.items():
     path = cache / name
@@ -45,7 +45,7 @@ for name, (url, digest) in INPUTS.items():
         raise SystemExit(f'SHA-256 verification failed: {name}')
 NATIVE.mkdir(parents=True, exist_ok=True)
 libraries = ('libaether.so', 'libpsiphon-tunnel-core.so', 'liblyrebird.so', 'libhev-socks5-tunnel.so', 'libhevsockstun.so')
-with zipfile.ZipFile(cache / 'pattng-p79-arm64.apk') as apk:
+with zipfile.ZipFile(cache / 'pattng-p80-arm64.apk') as apk:
     for name in libraries:
         target = NATIVE / 'arm64-v8a' / name
         target.parent.mkdir(parents=True, exist_ok=True)

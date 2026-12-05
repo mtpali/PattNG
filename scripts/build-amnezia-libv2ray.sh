@@ -110,6 +110,7 @@ if [[ "${AWG_TEST_ONLY:-0}" == "1" ]]; then exit 0; fi
     GOWORK=off go mod edit "-replace=$awg_module=$patched_awg"
     GOWORK=off go mod edit "-replace=github.com/xtls/xray-core=$patched_core"
     GOWORK=off go mod tidy
+    GOWORK=off go test ./... -count=1
     GOWORK=off GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false" gomobile bind \
         -v \
         -target=android/arm64 \
