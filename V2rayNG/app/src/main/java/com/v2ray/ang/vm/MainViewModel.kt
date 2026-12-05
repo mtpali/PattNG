@@ -133,6 +133,7 @@ class MainViewModel(
     @Volatile private var usageByGuid: Map<String, com.v2ray.ang.dto.entities.ProfileTraffic> = emptyMap()
     private val cacheMutex = Mutex()
     private val subscriptionRefreshMutex = Mutex()
+    private val groupDeletionMutex = Mutex()
     private val groupDataCache = mutableMapOf<String, List<ServersCache>>()
     private val groupUiFlows = ConcurrentHashMap<String, MutableStateFlow<ServerGroupUiState>>()
     private val groupServerFlows = ConcurrentHashMap<String, StateFlow<List<ServersCache>>>()
@@ -450,9 +451,7 @@ class MainViewModel(
             is MainAction.ImportManually,
             MainAction.RestartService,
             MainAction.LocateSelectedServer,
-            is MainAction.EditServer,
-            is MainAction.CopyDonationAddress,
-            MainAction.OpenAuthorTelegram -> {
+            is MainAction.EditServer -> {
                 // Handled by Activity via its onAction lambda
             }
         }
@@ -621,10 +620,8 @@ class MainViewModel(
                     is MainAction.RenameProfiles -> dataSource.renameProfiles(action.groupId, action.prefix)
                     is MainAction.RenameGroup -> check(dataSource.renameGroup(action.groupId, action.name))
                     is MainAction.DeleteGroup -> {
-                        if (dataSource.getSelectServer()?.let(dataSource::decodeServerConfig)?.subscriptionId == action.groupId) {
-                            dataSource.stopService()
-                        }
-                        check(dataSource.deleteGroup(action.groupId))
+                        deleteSubscription(action.groupId)
+                        return@launch
                     }
                     is MainAction.MoveGroup -> check(dataSource.moveGroup(action.groupId, action.direction))
                     is MainAction.CopyGroupLink -> {
@@ -651,17 +648,28 @@ class MainViewModel(
         }
     }
 
-    private fun resolveSelectedGroup(groups: List<GroupMapItem>): String {
-        val current = uiState.value.selectedGroupId
-        val resolved = when {
-            groups.isEmpty() -> ""
-            groups.any { it.id == current } -> current
-            else -> groups.first().id
+    private suspend fun deleteSubscription(groupId: String) {
+        if (groupId.isEmpty()) return
+        groupDeletionMutex.withLock {
+            if (getSubscriptions().none { it.guid == groupId }) return
+            val selectedProfileGroup = getSelectServer()?.let(dataSource::decodeServerConfig)
+                ?.subscriptionId?.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+            check(dataSource.deleteGroup(groupId))
+            if (selectedProfileGroup == groupId) dataSource.stopService()
+            _uiState.update {
+                if (it.groupDialog?.groupId == groupId) it.copy(groupDialog = null) else it
+            }
+            setupGroupTab(forceRefresh = true).join()
         }
-        if (resolved != current) {
-            setSelectedSubscriptionId(resolved)
-        }
-        return resolved
+    }
+
+    private fun resolveSelectedGroup(state: MainUiState, groups: List<GroupMapItem>, validIds: Set<String>): String {
+        if (state.selectedGroupId in validIds) return state.selectedGroupId
+        val formerIndex = state.groups.indexOfFirst { it.id == state.selectedGroupId }
+        val neighbor = if (formerIndex >= 0) {
+            radialPreloadOrder(state.groups, formerIndex).firstOrNull { it in validIds }
+        } else null
+        return neighbor ?: groups.firstOrNull()?.id.orEmpty()
     }
 
     private fun radialPreloadOrder(groups: List<GroupMapItem>, selectedIndex: Int): List<String> {
@@ -695,20 +703,28 @@ class MainViewModel(
                         },
                     )
                 }
-                val selectedGroup = resolveSelectedGroup(groups)
                 val validIds = groups.mapTo(HashSet()) { it.id }
                 groupUiFlows.keys.removeAll { it !in validIds }
                 groupServerFlows.keys.removeAll { it !in validIds }
                 groupLoadMutexes.keys.removeAll { it !in validIds }
 
-                _uiState.update {
-                    it.copy(
-                        groups = groups,
-                        selectedGroupId = selectedGroup,
-                        selectedGuid = getSelectServer(),
-                        rootMode = dataSource.rootMode(),
-                        vpnHotspot = dataSource.vpnHotspot(),
-                    )
+                val selectedGuid = getSelectServer()
+                val rootMode = dataSource.rootMode()
+                val vpnHotspot = dataSource.vpnHotspot()
+                val selectedGroup = withContext(Dispatchers.Main.immediate) {
+                    val current = uiState.value
+                    val selected = resolveSelectedGroup(current, groups, validIds)
+                    if (selected != current.selectedGroupId) setSelectedSubscriptionId(selected)
+                    _uiState.update {
+                        it.copy(
+                            groups = groups,
+                            selectedGroupId = selected,
+                            selectedGuid = selectedGuid,
+                            rootMode = rootMode,
+                            vpnHotspot = vpnHotspot,
+                        )
+                    }
+                    selected
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
 

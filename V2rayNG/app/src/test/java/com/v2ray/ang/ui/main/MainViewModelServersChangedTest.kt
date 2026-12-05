@@ -61,7 +61,7 @@ import com.v2ray.ang.vm.MainViewModel
 class MainViewModelServersChangedTest {
 
     /**
-     * One subscription, whose server list [serverGuids] a change away from the screen replaces, and in which a move is
+     * A subscription whose server list [serverGuids] a change away from the screen replaces, and in which a move is
      * stored, recorded in [moves], at once or, held by [hold], once [release] lets it, or refused, see [refusals].
      */
     private class FakeSource : MainDataSource {
@@ -73,11 +73,14 @@ class MainViewModelServersChangedTest {
         /** Whether the list of every group, its id empty, is shown too, as the setting has it. */
         @Volatile
         var showAllGroup = false
+        @Volatile
+        var subscriptionIds = listOf(SUB)
         private var selectedSubscriptionId = ""
         var editableSubscription: SubscriptionItem? = null
         var acceptCustomization = true
         val renamedProfiles = Channel<Pair<String, String>>(Channel.UNLIMITED)
         val renamedGroups = Channel<Pair<String, String>>(Channel.UNLIMITED)
+        val deletedGroups = Channel<String>(Channel.UNLIMITED)
         val rootRequests = Channel<Boolean>(Channel.UNLIMITED)
         val sortedGroups = Channel<String>(Channel.UNLIMITED)
         val bulkRequests = Channel<String>(Channel.UNLIMITED)
@@ -93,6 +96,11 @@ class MainViewModelServersChangedTest {
         override fun renameGroup(groupId: String, name: String): Boolean {
             renamedGroups.trySend(groupId to name)
             return acceptCustomization && name.isNotBlank()
+        }
+        override fun deleteGroup(groupId: String): Boolean {
+            deletedGroups.trySend(groupId)
+            if (acceptCustomization) subscriptionIds = subscriptionIds - groupId
+            return acceptCustomization
         }
         override fun rootMode() = rootEnabled
         override fun setRootMode(enabled: Boolean): Boolean {
@@ -137,7 +145,7 @@ class MainViewModelServersChangedTest {
         override fun getStringArray(resId: Int) = emptyList<String>()
         override fun getSubscriptions() = buildList {
             if (showAllGroup) add(SubscriptionCache("", SubscriptionItem(remarks = "All")))
-            add(SubscriptionCache(SUB, SubscriptionItem(remarks = "Sub")))
+            subscriptionIds.forEach { add(SubscriptionCache(it, SubscriptionItem(remarks = it))) }
         }
         /** Shut by a test, the next reading of the list of every group waits on it after it read the group, see [readingHeld]. */
         @Volatile
@@ -667,6 +675,51 @@ class MainViewModelServersChangedTest {
             delay(100)
             assertNull(viewModel.uiState.value.shareQRCodeBitmap)
             assertEquals(GroupDialogKind.Link, viewModel.uiState.value.groupDialog?.kind)
+        } finally { viewModel.viewModelScope.cancel() }
+    }
+
+    @Test
+    fun deletionKeepsTheSelectedIdAndSelectsANeighborWhenItIsDeleted() = runBlocking<Unit> {
+        val source = FakeSource().apply {
+            showAllGroup = true
+            subscriptionIds = listOf(SUB, "second", "third", "fourth")
+            setSelectedSubscriptionId("third")
+        }
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        try {
+            suspend fun deleteAndExpect(deleted: String, selected: String, remaining: List<String>) {
+                viewModel.onAction(MainAction.DeleteGroup(deleted))
+                assertEquals(deleted, withTimeout(5_000) { source.deletedGroups.receive() })
+                val state = withTimeout(5_000) {
+                    viewModel.uiState.first { it.groups.map { group -> group.id } == remaining }
+                }
+                assertEquals(selected, state.selectedGroupId)
+                assertEquals(selected, source.getSelectedSubscriptionId())
+            }
+
+            withTimeout(5_000) { viewModel.uiState.first { it.groups.size == 5 } }
+            viewModel.onAction(MainAction.DeleteGroup(""))
+            viewModel.onAction(MainAction.DeleteGroup("missing"))
+            deleteAndExpect(SUB, "third", listOf("", "second", "third", "fourth"))
+            viewModel.onAction(MainAction.DeleteGroup(SUB))
+            deleteAndExpect("third", "fourth", listOf("", "second", "fourth"))
+            deleteAndExpect("fourth", "second", listOf("", "second"))
+            deleteAndExpect("second", "", listOf(""))
+            assertTrue(source.deletedGroups.tryReceive().isFailure)
+        } finally { viewModel.viewModelScope.cancel() }
+    }
+
+    @Test
+    fun rejectedDeletionKeepsTheSelectedSubscriptionAndReportsFailure() = runBlocking<Unit> {
+        val source = FakeSource().apply { acceptCustomization = false }
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        try {
+            withTimeout(5_000) { viewModel.uiState.first { it.selectedGroupId == SUB } }
+            viewModel.onAction(MainAction.DeleteGroup(SUB))
+            assertEquals(SUB, withTimeout(5_000) { source.deletedGroups.receive() })
+            val state = withTimeout(5_000) { viewModel.uiState.first { it.customizationFailure != null } }
+            assertEquals(listOf(SUB), state.groups.map { it.id })
+            assertEquals(SUB, state.selectedGroupId)
         } finally { viewModel.viewModelScope.cancel() }
     }
 

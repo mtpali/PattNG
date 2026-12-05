@@ -1,7 +1,8 @@
-"""Stage unchanged native inputs from the exact upstream P78 release.
+"""Stage native inputs and routing databases from the exact upstream P78 release.
 
 No downloaded executable is run here. The APK is used as a ZIP containing the
-Aether, Psiphon and transport binaries. Build the AmneziaWG AAR separately.
+Aether, Psiphon and transport binaries, and the Geo files used by the bundled
+routing presets. Build the AmneziaWG AAR separately.
 HEV can subsequently be rebuilt from the pinned submodule with compile-hevtun.sh.
 """
 
@@ -15,6 +16,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE = ROOT / 'V2rayNG/app/libs'
+ASSETS = ROOT / 'V2rayNG/app/src/main/assets'
 INPUTS = {
     'pattng-p78-arm64.apk': (
         'https://github.com/patterniha/PattNG/releases/download/2.4.4-P78/PattNG_2.4.4-P78_arm64-v8a.apk',
@@ -48,6 +50,6 @@ with zipfile.ZipFile(cache / 'pattng-p78-arm64.apk') as apk:
         target = NATIVE / 'arm64-v8a' / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(apk.read(f'lib/arm64-v8a/{name}'))
-    for name in ('psiphon_servers.dat', 'psiphon_servers.stamp'):
-        (ROOT / 'V2rayNG/app/src/main/assets' / name).write_bytes(apk.read(f'assets/{name}'))
-print('Verified and staged the pinned arm64 native inputs.')
+    for name in ('geoip.dat', 'geosite.dat', 'geoip-only-cn-private.dat', 'psiphon_servers.dat', 'psiphon_servers.stamp'):
+        (ASSETS / name).write_bytes(apk.read(f'assets/{name}'))
+print('Verified and staged the pinned arm64 native inputs and routing databases.')

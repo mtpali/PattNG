@@ -30,6 +30,9 @@ import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
 import java.util.UUID
 import kotlin.random.Random
 
@@ -418,16 +421,39 @@ object SettingsManager {
                 }
                 ?.forEach {
                     val target = File(extFolder, it)
-                    assets.open(it).use { input ->
-                        FileOutputStream(target).use { output ->
-                            input.copyTo(output)
+                    if (it == AppConfig.PSIPHON_SERVERS_DAT) {
+                        assets.open(it).use { input ->
+                            FileOutputStream(target).use { output -> input.copyTo(output) }
+                        }
+                        if (publishedAt > 0) target.setLastModified(publishedAt)
+                    } else {
+                        try {
+                            if (!installBundledGeoFile(target) { assets.open(it) }) return@forEach
+                        } catch (e: Exception) {
+                            // Xray reads the APK asset while the extracted copy is absent.
+                            LogUtil.e(ANG_PACKAGE, "Could not install bundled routing database $it", e)
+                            return@forEach
                         }
                     }
-                    if (it == AppConfig.PSIPHON_SERVERS_DAT && publishedAt > 0) target.setLastModified(publishedAt)
                     LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
                 }
         } catch (e: Exception) {
             LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
+        }
+    }
+
+    /** Publish the whole database at once and preserve any file installed by another caller. */
+    internal fun installBundledGeoFile(target: File, openAsset: () -> InputStream): Boolean {
+        if (target.exists()) return false
+        val staged = File.createTempFile("bundled-geo-", ".tmp", target.parentFile)
+        return try {
+            openAsset().use { input -> staged.outputStream().use { output -> input.copyTo(output) } }
+            Files.createLink(target.toPath(), staged.toPath())
+            true
+        } catch (_: FileAlreadyExistsException) {
+            false
+        } finally {
+            staged.delete()
         }
     }
 

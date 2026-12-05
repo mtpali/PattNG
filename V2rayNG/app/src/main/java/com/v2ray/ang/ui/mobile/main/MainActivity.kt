@@ -18,7 +18,6 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.extension.toast
-import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.AboutActivity
@@ -170,16 +169,8 @@ open class MainActivity : HelperBaseComponentActivity() {
                 SubscriptionInfoParser.sanitizeLink(action.url)?.let { Utils.openUri(this, it) }
             }
             is MainAction.EditServer -> editServer(action.guid, action.profile)
-            is MainAction.CopyDonationAddress -> copyDonationAddress(action.address)
-            MainAction.OpenAuthorTelegram -> Utils.openUri(this, AppConfig.AUTHOR_TELEGRAM_URL)
             else -> mainViewModel.onAction(action)
         }
-    }
-
-    /** PattNG: puts a donation address on the clipboard just as the Donate dialog shows it. */
-    private fun copyDonationAddress(address: String) {
-        Utils.setClipboard(this, address)
-        toastSuccess(R.string.toast_success)
     }
 
     private fun navigateTo(destination: MainDestination) {

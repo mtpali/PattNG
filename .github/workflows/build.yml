@@ -42,7 +42,7 @@ jobs:
         with:
           path: .native-cache
           key: native-p78-arm64-1d4d1cc8
-      - name: Verify and stage the exact P78 native dependencies
+      - name: Verify and stage the exact P78 native dependencies and Geo assets
         run: python3 scripts/prepare_native.py
       - uses: actions/cache@v6
         id: awg-cache
@@ -79,7 +79,7 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testPlaystoreDebugUnitTest --tests 'com.v2ray.ang.ui.main.MainSubscriptionInfoTest' --tests 'com.v2ray.ang.core.ProfileTrafficTest' --tests 'com.v2ray.ang.handler.SubscriptionImportNamesTest' --tests 'com.v2ray.ang.handler.RetiredBackupMigrationTest' --tests 'com.v2ray.ang.ui.perappproxy.PerAppListTest' --tests 'com.v2ray.ang.util.AppManagerUtilTest' --tests 'com.v2ray.ang.core.AetherDelayTesterTest' -PABI_FILTERS=arm64-v8a --no-daemon
           ./gradlew :app:testPlaystoreDebugUnitTest :app:compilePlaystoreDebugKotlin :app:assemblePlaystoreDebug :app:assemblePlaystoreRelease :app:lintPlaystoreDebug :app:testFdroidDebugUnitTest :app:compileFdroidDebugKotlin :app:assembleFdroidDebug :app:lintFdroidDebug -PABI_FILTERS=arm64-v8a --no-daemon
-      - name: Verify APK architecture and R8 outputs
+      - name: Verify APK architecture, Geo assets and R8 outputs
         run: |
           python3 - <<'PYAPK'
           from pathlib import Path
@@ -93,6 +93,8 @@ jobs:
               assert b'amneziawg-go/v3' in apk.read('lib/arm64-v8a/libgojni.so')
               for library in ('libgojni.so', 'libaether.so', 'libhev-socks5-tunnel.so', 'libhevsockstun.so', 'libpsiphon-tunnel-core.so', 'liblyrebird.so'):
                   assert f'lib/arm64-v8a/{library}' in apk.namelist(), library
+              for name in ('geoip.dat', 'geosite.dat', 'geoip-only-cn-private.dat'):
+                  assert apk.getinfo(f'assets/{name}').file_size > 0, name
           assert (base / 'mapping/playstoreRelease/mapping.txt').is_file()
           assert (base / 'mapping/playstoreRelease/usage.txt').is_file()
           PYAPK

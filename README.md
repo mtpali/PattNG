@@ -5,7 +5,7 @@ upstream [2.4.4-P78](https://github.com/patterniha/PattNG/tree/2.4.4-P78)
 (`79e2b783a692e8926a2060bfa4e1dafcf11cbfba`). Upstream licenses and credits are preserved below.
 
 - Application ID: `com.v2ray.ang`.
-- Release: `2.4.4-P78.1` (`versionCode` `4000764` in the Play Store flavor). The release build targets `arm64-v8a`.
+- Release: `2.4.4-P78.2` (`versionCode` `4000765` in the Play Store flavor). The release build targets `arm64-v8a`.
 - R8 code optimization and resource shrinking are enabled, with Gson/JNI compatibility rules.
 - Policy-group exports use standard GeoIP references. Imported P69 CN/private aliases are
   normalized without changing servers, selectors, fallback tags, DNS settings or custom databases.
@@ -34,7 +34,7 @@ cd V2rayNG
 
 The Actions workflow also checks the F-Droid debug build and uploads an unsigned
 ARM64 release APK. Use the existing P69.3 signing key for an in-place update from that release.
-The native setup verifies the P78 APK checksum and submodule revisions. The Xray build
+The native setup verifies the P78 APK checksum and submodule revisions and stages the Geo databases used by the bundled routing presets. The Xray build
 uses the revision declared by the wrapper and applies the AmneziaWG patches before generating the AAR.
 
 v2rayNG fork for Iranians

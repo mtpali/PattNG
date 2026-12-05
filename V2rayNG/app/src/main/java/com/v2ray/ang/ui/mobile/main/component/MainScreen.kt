@@ -43,7 +43,7 @@ import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 @Composable
@@ -93,7 +93,6 @@ fun MainScreen(
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
-    var showDonate by rememberSaveable { mutableStateOf(false) }
     var showUpdateSubDialog by remember { mutableStateOf(false) }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
@@ -110,26 +109,33 @@ fun MainScreen(
         pageCount = { groups.size.coerceAtLeast(1) }
     )
 
-    LaunchedEffect(groups, uiState.selectedGroupId) {
-        if (groups.isEmpty()) return@LaunchedEffect
-        val selectedIndex = groups.indexOfFirst { it.id == uiState.selectedGroupId }
-            .takeIf { it >= 0 } ?: 0
-        if (!pagerState.isScrollInProgress && pagerState.settledPage != selectedIndex) {
-            pagerState.scrollToPage(selectedIndex)
-        }
-    }
-
-    val latestGroups by rememberUpdatedState(groups)
+    val groupIds = groups.map { it.id }
+    val latestGroupIds by rememberUpdatedState(groupIds)
+    val latestOnAction by rememberUpdatedState(onAction)
+    var previousGroupIds by remember { mutableStateOf(emptyList<String>()) }
     // Height of the floating connection bar, so the server lists can scroll clear of it.
     var bottomBarHeightPx by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(groupIds, uiState.selectedGroupId) {
+        val selectedIndex = groupIds.indexOf(uiState.selectedGroupId)
+        if (selectedIndex < 0) return@LaunchedEffect
+        // A user swipe can interrupt this scroll. Keep collecting page changes after it does.
+        launch {
+            if (groupIds != previousGroupIds) {
+                // A deletion changes page numbers. Align to the selected ID before reporting swipes.
+                pagerState.scrollToPage(selectedIndex)
+                previousGroupIds = groupIds
+            } else {
+                pagerState.navigateToPageOptimized(selectedIndex)
+            }
+        }.join()
         snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
+            .drop(1)
             .collect { page ->
-                val currentGroups = latestGroups
-                if (page in currentGroups.indices) {
-                    onAction(MainAction.SelectGroup(currentGroups[page].id))
+                if (groupIds == latestGroupIds) {
+                    groupIds.getOrNull(page)?.let { groupId ->
+                        latestOnAction(MainAction.SelectGroup(groupId))
+                    }
                 }
             }
     }
@@ -149,10 +155,6 @@ fun MainScreen(
         showRemoveConfirm = showRemoveConfirm,
         onDismissRemove = { showRemoveConfirm = null },
         onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) },
-        showDonate = showDonate,
-        onDismissDonate = { showDonate = false },
-        onCopyDonationAddress = { address -> onAction(MainAction.CopyDonationAddress(address)) },
-        onOpenAuthorTelegram = { onAction(MainAction.OpenAuthorTelegram) }
     )
 
     if (shareTarget != null) {
@@ -207,7 +209,6 @@ fun MainScreen(
                     },
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onMenuClick = { scope.launch { drawerState.open() } },
-                    onDonateClick = { showDonate = true },
                     onAction = onAction,
                     onMoreMenuAction = { action ->
                         when (action) {
@@ -240,19 +241,12 @@ fun MainScreen(
                             end = innerPadding.calculateEndPadding(layoutDirection)
                         )
                 ) {
-                    if (groups.size > 1) {
+                    if (groups.any { it.id.isNotEmpty() }) {
                         GroupTabBar(
                             groups = groups,
-                            selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
+                            selectedGroupId = uiState.selectedGroupId,
                             mainViewModel = mainViewModel,
-                            onTabClick = { targetIndex ->
-                                scope.launch {
-                                    pagerState.navigateToPageOptimized(
-                                        targetPage = targetIndex,
-                                        animateAdjacentPage = true
-                                    )
-                                }
-                            }
+                            onTabClick = { groupId -> onAction(MainAction.SelectGroup(groupId)) }
                         )
                     }
 

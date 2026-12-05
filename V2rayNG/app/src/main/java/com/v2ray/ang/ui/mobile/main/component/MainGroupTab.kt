@@ -30,6 +30,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +43,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -50,10 +54,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.R
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 private val TAB_BAR_PADDING = 3.dp
 private val TAB_SPACING = 2.dp
@@ -71,12 +77,11 @@ private val SELECTED_TAB_MARGIN = 12.dp
 @Composable
 fun GroupTabBar(
     groups: List<GroupMapItem>,
-    selectedTabIndex: Int,
+    selectedGroupId: String,
     mainViewModel: MainViewModel,
-    onTabClick: (Int) -> Unit,
+    onTabClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val selectedIndex = selectedTabIndex.coerceIn(0, groups.lastIndex)
     val colors = MaterialTheme.colorScheme
     // The plain surface color equals the screen background in dark mode, so the bar needs its own tone there.
     val dark = colors.surface.luminance() < 0.5f
@@ -99,17 +104,18 @@ fun GroupTabBar(
                     .padding(TAB_BAR_PADDING)
             ) {
                 EqualOrNaturalTabsLayout(availablePx = availablePx) {
-                    groups.forEachIndexed { index, group ->
+                    groups.forEach { group ->
                         key(group.id) {
                             val serverFlow = remember(group.id, mainViewModel) {
                                 mainViewModel.serversForGroup(group.id)
                             }
                             GroupTabItem(
                                 group = group,
-                                selected = index == selectedIndex,
+                                selected = group.id == selectedGroupId,
                                 serverFlow = serverFlow,
-                                onClick = { onTabClick(index) },
-                                onMenu = { mainViewModel.onAction(MainAction.ShowGroupDialog(group.id, GroupDialogKind.Menu)) }
+                                onClick = { onTabClick(group.id) },
+                                onMenu = { mainViewModel.onAction(MainAction.ShowGroupDialog(group.id, GroupDialogKind.Menu)) },
+                                onDelete = { mainViewModel.onAction(MainAction.DeleteGroup(group.id)) }
                             )
                         }
                     }
@@ -170,8 +176,11 @@ private fun GroupTabItem(
     serverFlow: StateFlow<List<ServersCache>>,
     onClick: () -> Unit,
     onMenu: () -> Unit,
+    onDelete: () -> Unit,
 ) {
-    val menuLabel = androidx.compose.ui.res.stringResource(com.v2ray.ang.R.string.group_operations)
+    val menuLabel = stringResource(R.string.group_operations)
+    val deleteLabel = stringResource(R.string.action_delete)
+    val isSubscription = group.id.isNotEmpty()
     val servers by serverFlow.collectAsStateWithLifecycle()
     // The default group (empty id) never showed a count.
     val count = if (group.id.isEmpty()) 0 else servers.size
@@ -182,10 +191,11 @@ private fun GroupTabItem(
 
     // Bring the tab in with some room around it so the pill never ends up flush against the bar's
     // rounded edge; at the first and last tab the scroll stops at the bar's own inner padding.
-    LaunchedEffect(selected, size) {
-        if (selected && size != IntSize.Zero) {
+    LaunchedEffect(selected) {
+        if (selected) {
+            val measuredSize = snapshotFlow { size }.first { it != IntSize.Zero }
             bringIntoView.bringIntoView(
-                Rect(-marginPx, 0f, size.width + marginPx, size.height.toFloat())
+                Rect(-marginPx, 0f, measuredSize.width + marginPx, measuredSize.height.toFloat())
             )
         }
     }
@@ -197,10 +207,15 @@ private fun GroupTabItem(
             .onSizeChanged { size = it }
             .clip(CircleShape)
             .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
-            .semantics { this.selected = selected }
+            .semantics {
+                this.selected = selected
+                if (isSubscription) {
+                    customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
+                }
+            }
             .onPreviewKeyEvent {
                 val event = it.nativeKeyEvent
-                if (group.id.isNotEmpty() && event.action == android.view.KeyEvent.ACTION_UP &&
+                if (isSubscription && event.action == android.view.KeyEvent.ACTION_UP &&
                     (event.keyCode == android.view.KeyEvent.KEYCODE_MENU ||
                         (event.keyCode == android.view.KeyEvent.KEYCODE_F10 && event.isShiftPressed))) {
                     onMenu(); true
@@ -209,8 +224,9 @@ private fun GroupTabItem(
             .combinedClickable(
                 role = Role.Tab,
                 onClick = onClick,
-                onLongClickLabel = menuLabel.takeIf { group.id.isNotEmpty() },
-                onLongClick = onMenu.takeIf { group.id.isNotEmpty() },
+                onLongClickLabel = menuLabel.takeIf { isSubscription },
+                onLongClick = onMenu.takeIf { isSubscription },
+                onDoubleClick = onDelete.takeIf { isSubscription },
             )
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center,
