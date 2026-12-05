@@ -31,12 +31,14 @@ import com.v2ray.ang.util.Utils
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
-import java.nio.file.FileAlreadyExistsException
+import java.io.RandomAccessFile
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.util.UUID
 import kotlin.random.Random
 
 object SettingsManager {
+    private val assetPublishMonitor = Any()
 
     fun initApp(context: Context) {
         ensureDefaultSettings()
@@ -402,9 +404,10 @@ object SettingsManager {
      */
     fun initAssets(context: Context, assets: AssetManager) {
         val extFolder = Utils.userAssetPath(context)
+        if (extFolder.isEmpty()) return
+        installBundledGeoFiles(File(extFolder), assets)
 
         try {
-            val geo = arrayOf(AppConfig.GEOSITE_DAT, AppConfig.GEOIP_DAT, AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT)
             // The bundled Psiphon list is the newest the build could fetch. It goes over the copy only when it
             // was published after the copy was made, never over a file the user picked, and the copy takes the
             // list's publication time so that the next build is compared with the list, not with the copy.
@@ -413,47 +416,76 @@ object SettingsManager {
             )
             // "file" is the address the Asset files screen saves for a file the user picked.
             val keptByUser = MmkvManager.decodeAssetUrls().any { it.assetUrl.remarks == AppConfig.PSIPHON_SERVERS_DAT && it.assetUrl.url == "file" }
-            assets.list("")
-                ?.filter { geo.contains(it) || it == AppConfig.PSIPHON_SERVERS_DAT }
-                ?.filter { name ->
-                    val copy = File(extFolder, name)
-                    if (name == AppConfig.PSIPHON_SERVERS_DAT) PsiphonServerList.bundledListGoesOver(copy, publishedAt, keptByUser) else !copy.exists()
+            val name = AppConfig.PSIPHON_SERVERS_DAT
+            val target = File(extFolder, name)
+            if (assets.list("")?.contains(name) == true &&
+                PsiphonServerList.bundledListGoesOver(target, publishedAt, keptByUser)
+            ) {
+                assets.open(name).use { input ->
+                    FileOutputStream(target).use { output -> input.copyTo(output) }
                 }
-                ?.forEach {
-                    val target = File(extFolder, it)
-                    if (it == AppConfig.PSIPHON_SERVERS_DAT) {
-                        assets.open(it).use { input ->
-                            FileOutputStream(target).use { output -> input.copyTo(output) }
-                        }
-                        if (publishedAt > 0) target.setLastModified(publishedAt)
-                    } else {
-                        try {
-                            if (!installBundledGeoFile(target) { assets.open(it) }) return@forEach
-                        } catch (e: Exception) {
-                            // Xray reads the APK asset while the extracted copy is absent.
-                            LogUtil.e(ANG_PACKAGE, "Could not install bundled routing database $it", e)
-                            return@forEach
-                        }
-                    }
-                    LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
-                }
+                if (publishedAt > 0) target.setLastModified(publishedAt)
+                LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
+            }
         } catch (e: Exception) {
             LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
+        }
+    }
+
+    fun ensureBundledGeoFiles(context: Context) {
+        val directory = Utils.userAssetPath(context)
+        if (directory.isNotEmpty()) installBundledGeoFiles(File(directory), context.assets)
+    }
+
+    private fun installBundledGeoFiles(directory: File, assets: AssetManager) {
+        val names = listOf(AppConfig.GEOSITE_DAT, AppConfig.GEOIP_DAT, AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT)
+        val missing = names.filterNot { File(directory, it).exists() }
+        if (missing.isEmpty()) return
+
+        try {
+            val bundled = assets.list("").orEmpty().toSet()
+            missing.filter { it in bundled }.forEach { name ->
+                try {
+                    if (installBundledGeoFile(File(directory, name)) { assets.open(name) }) {
+                        LogUtil.i(AppConfig.TAG, "Installed bundled routing database $name")
+                    }
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Could not install bundled routing database $name", e)
+                }
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Could not list bundled routing databases", e)
         }
     }
 
     /** Publish the whole database at once and preserve any file installed by another caller. */
     internal fun installBundledGeoFile(target: File, openAsset: () -> InputStream): Boolean {
         if (target.exists()) return false
-        val staged = File.createTempFile("bundled-geo-", ".tmp", target.parentFile)
-        return try {
+        return installAssetFile(target, replaceExisting = false, openAsset = openAsset)
+    }
+
+    internal fun installAssetFile(target: File, replaceExisting: Boolean, openAsset: () -> InputStream): Boolean {
+        val staged = File.createTempFile("asset-", ".tmp", target.parentFile)
+        try {
             openAsset().use { input -> staged.outputStream().use { output -> input.copyTo(output) } }
-            Files.createLink(target.toPath(), staged.toPath())
-            true
-        } catch (_: FileAlreadyExistsException) {
-            false
+            return publishAssetFile(staged, target, replaceExisting)
         } finally {
             staged.delete()
+        }
+    }
+
+    internal fun publishAssetFile(staged: File, target: File, replaceExisting: Boolean): Boolean {
+        // Android app storage can reject hard links. Serialize the existence check and atomic
+        // rename across the asset screen and the VPN daemon, which run in different processes.
+        return synchronized(assetPublishMonitor) {
+            val lockFile = File(target.parentFile, ".asset-publish.lock")
+            RandomAccessFile(lockFile, "rw").use { owner ->
+                owner.channel.lock().use {
+                    if (!replaceExisting && target.exists()) return false
+                    Files.move(staged.toPath(), target.toPath(), ATOMIC_MOVE)
+                    true
+                }
+            }
         }
     }
 

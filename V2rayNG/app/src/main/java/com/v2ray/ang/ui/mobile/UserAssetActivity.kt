@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.AssetUrlCache
@@ -55,6 +56,7 @@ import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -71,6 +73,9 @@ import com.v2ray.ang.vm.UserAssetViewModel
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class AddAssetMenuAction(@StringRes val labelRes: Int) {
     File(R.string.menu_item_add_file),
@@ -132,37 +137,33 @@ class UserAssetActivity : HelperBaseComponentActivity() {
                 return@launchFileChooser
             }
 
-            val assetId = Utils.getUuid()
-            runCatching {
-                val assetItem = AssetUrlItem(
-                    getCursorName(uri) ?: uri.toString(),
-                    "file"
-                )
-
-                val assetList = MmkvManager.decodeAssetUrls()
-                if (assetList.any { it.assetUrl.remarks == assetItem.remarks && it.guid != assetId }) {
-                    toast(R.string.msg_remark_is_duplicate)
-                } else {
-                    MmkvManager.encodeAsset(assetId, assetItem)
-                    copyFile(uri)
+            lifecycleScope.launch {
+                val assetId = Utils.getUuid()
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val name = getCursorName(uri) ?: uri.toString()
+                        if (MmkvManager.decodeAssetUrls().any { it.assetUrl.remarks == name }) {
+                            return@runCatching false
+                        }
+                        MmkvManager.encodeAsset(assetId, AssetUrlItem(name, "file"))
+                        SettingsManager.installAssetFile(File(extDir, name), replaceExisting = true) {
+                            checkNotNull(contentResolver.openInputStream(uri))
+                        }
+                    }.onFailure { error ->
+                        MmkvManager.removeAssetUrl(assetId)
+                        LogUtil.e(AppConfig.TAG, "Failed to import an asset file", error)
+                    }
                 }
-            }.onFailure {
-                toastError(R.string.toast_asset_copy_failed)
-                MmkvManager.removeAssetUrl(assetId)
+                result.onSuccess { installed ->
+                    if (installed) {
+                        toastSuccess(R.string.toast_success)
+                        viewModel.reload(extDir)
+                    } else {
+                        toast(R.string.msg_remark_is_duplicate)
+                    }
+                }.onFailure { toastError(R.string.toast_asset_copy_failed) }
             }
         }
-    }
-
-    private fun copyFile(uri: Uri): String {
-        val targetFile = File(extDir, getCursorName(uri) ?: uri.toString())
-        contentResolver.openInputStream(uri).use { inputStream ->
-            targetFile.outputStream().use { fileOut ->
-                inputStream?.copyTo(fileOut)
-                toastSuccess(R.string.toast_success)
-                viewModel.reload(extDir)
-            }
-        }
-        return targetFile.path
     }
 
     private fun getCursorName(uri: Uri): String? = try {

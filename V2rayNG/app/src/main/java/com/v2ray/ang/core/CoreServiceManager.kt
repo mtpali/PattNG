@@ -235,6 +235,7 @@ object CoreServiceManager {
         val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: starting core, guid=$guid")
+        SettingsManager.ensureBundledGeoFiles(service)
         val result = CoreConfigManager.getV2rayConfig(service, guid)
         if (!result.status) {
             if (result.localizedError) throw StartFailure(result.errorMessage)

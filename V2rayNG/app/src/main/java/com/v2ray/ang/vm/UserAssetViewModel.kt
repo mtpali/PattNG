@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 internal data class AssetFileMetadata(val length: Long, val lastModified: Long)
 
@@ -225,11 +226,12 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
     }
 
     internal fun replaceAssetFile(temp: File, target: File): Boolean {
-        if (!temp.renameTo(target)) {
+        return try {
+            SettingsManager.publishAssetFile(temp, target, replaceExisting = true)
+        } catch (_: IOException) {
             temp.delete()
-            return false
+            false
         }
-        return true
     }
 
     data class GeoDownloadResult(

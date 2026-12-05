@@ -29,7 +29,7 @@ class BundledGeoFilesTest {
 
         assertTrue(SettingsManager.installBundledGeoFile(target) { input })
         assertEquals(listOf<Byte>(7), target.readBytes().toList())
-        assertEquals(listOf(target.name), dir.toFile().list().orEmpty().toList())
+        assertTrue(dir.toFile().listFiles().orEmpty().none { it.extension == "tmp" })
     }
 
     @Test
@@ -37,12 +37,12 @@ class BundledGeoFilesTest {
         val target = File(dir.toFile(), "geoip.dat")
 
         assertFalse(SettingsManager.installBundledGeoFile(target) {
-            target.writeText("custom")
+            SettingsManager.installAssetFile(target, replaceExisting = true) { "custom".byteInputStream() }
             "bundled".byteInputStream()
         })
         assertEquals("custom", target.readText())
         assertFalse(SettingsManager.installBundledGeoFile(target) { error("Existing database should be kept") })
-        assertEquals(listOf(target.name), dir.toFile().list().orEmpty().toList())
+        assertTrue(dir.toFile().listFiles().orEmpty().none { it.extension == "tmp" })
     }
 
     @Test
