@@ -3,7 +3,7 @@ name: Build optimized armv7 APK
 on:
   workflow_dispatch:
   push:
-    branches: [feature/v2ray-p79-armv7-android9]
+    branches: [feature/v2ray-p80-armv7-android9]
     paths-ignore:
       - '**/*.md'
       - 'fastlane/**'
@@ -42,14 +42,14 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .native-cache
-          key: native-p79-armv7-4e337f76
-      - name: Verify and stage the exact P79 native dependencies and Geo assets
+          key: native-p80-armv7-b54623e1
+      - name: Verify and stage the exact P80 native dependencies and Geo assets
         run: python3 scripts/prepare_native.py
       - uses: actions/cache@v6
         id: awg-cache
         with:
           path: .native-cache/awg/libv2ray.aar
-          key: awg-p79-armv7-api28-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
+          key: awg-p80-armv7-api28-a746c541-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
       - name: Build and test AmneziaWG on the pinned Xray core
         if: steps.awg-cache.outputs.cache-hit != 'true'
         run: |
@@ -67,7 +67,7 @@ jobs:
         if: steps.awg-cache.outputs.cache-hit != 'true'
         with:
           path: .native-cache/awg/libv2ray.aar
-          key: awg-p79-armv7-api28-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
+          key: awg-p80-armv7-api28-a746c541-${{ hashFiles('core/patches/*.patch', 'scripts/build-amnezia-libv2ray.sh', 'AndroidLibXrayLite/go.*', '.git/modules/AndroidLibXrayLite/HEAD') }}
       - name: Build HEV from the pinned source
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
@@ -101,7 +101,9 @@ jobs:
           with ZipFile(apks[0]) as apk:
               abis = {p.split('/')[1] for p in apk.namelist() if p.startswith('lib/')}
               assert abis == {'armeabi-v7a'}, abis
-              assert b'amneziawg-go/v3' in apk.read('lib/armeabi-v7a/libgojni.so')
+              core = apk.read('lib/armeabi-v7a/libgojni.so')
+              assert b'amneziawg-go/v3' in core
+              assert b'reloadGeodataIfChanged' in core
               for library in ('libgojni.so', 'libaether.so', 'libhev-socks5-tunnel.so', 'libhevsockstun.so', 'libpsiphon-tunnel-core.so', 'liblyrebird.so'):
                   binary = apk.read(f'lib/armeabi-v7a/{library}')
                   assert binary[:6] == b'\x7fELF\x01\x01' and int.from_bytes(binary[18:20], 'little') == 40, library

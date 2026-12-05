@@ -1,11 +1,11 @@
 # PattNG
 
 This build is maintained in [mtpali/PattNG](https://github.com/mtpali/PattNG), based on
-upstream [2.4.5-P79](https://github.com/patterniha/PattNG/tree/2.4.5-P79)
-(`1c24df0e73e8199e864314c90a008c258ce2a830`). Upstream licenses and credits are preserved below.
+upstream [2.4.5-P80](https://github.com/patterniha/PattNG/tree/2.4.5-P80)
+(`3b6e3e8c1b5a3c204e1342da312a1d81102c35af`). Upstream licenses and credits are preserved below.
 
 - Application ID: `com.v2ray.ang`.
-- Release: `2.4.5-P79.1-android9` (`versionCode` `4000768` in the Play Store flavor). The release build targets `armeabi-v7a` and requires Android 9 (API 28).
+- Release: `2.4.5-P80.1-android9` (`versionCode` `4000769` in the Play Store flavor). The release build targets `armeabi-v7a` and requires Android 9 (API 28).
 - R8 code optimization and resource shrinking are enabled, with Gson/JNI compatibility rules.
 - Policy-group exports use standard GeoIP references. Imported P69 CN/private aliases are
   normalized without changing servers, selectors, fallback tags, DNS settings or custom databases.
@@ -37,7 +37,7 @@ cd V2rayNG
 
 The Actions workflow also checks the F-Droid debug build and uploads an unsigned
 ARMv7 release APK. Sign it with the key designated for the Android 9 build.
-The native setup verifies the P79 APK checksum and submodule revisions and stages the Geo databases used by the bundled routing presets. The Xray build
+The native setup verifies the P80 APK checksum and submodule revisions and stages the Geo databases used by the bundled routing presets. The Xray build
 uses the revision declared by the wrapper and applies the AmneziaWG patches before generating the AAR.
 
 v2rayNG fork for Iranians
