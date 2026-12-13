@@ -1,0 +1,32 @@
+name: Publish signed P81.1 APKs
+on:
+  push:
+    branches: [downloads-p81.1]
+    paths: ['parts/**']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify signed APKs
+        run: |
+          set -euo pipefail
+          cat parts/v2ray_2.4.5-P81.1_arm64-v8a.apk.?? > v2ray_2.4.5-P81.1_arm64-v8a.apk
+          cat parts/v2ray_2.4.5-P81.1-android9_armeabi-v7a.apk.?? > v2ray_2.4.5-P81.1-android9_armeabi-v7a.apk
+          sha256sum --check <<'HASHES'
+          6b1cb0e7c220d85ec5d57d0001f384194f334748b453a9d50d3520e442a5ad7e  v2ray_2.4.5-P81.1_arm64-v8a.apk
+          738713cc5260ac7cf0c89dd532f5a8be14a244378019692aa8ce48eb667c878e  v2ray_2.4.5-P81.1-android9_armeabi-v7a.apk
+          cb2c6be7caf366c5349cf04d19ad1d979a118400831e24b468ad27697825c0a2  PattNG-P81.1.bundle
+          HASHES
+      - name: Publish the verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v2ray-2.4.5-P81.1 --target "$GITHUB_SHA" --latest=false \
+            --title "v2ray 2.4.5-P81.1" \
+            --notes "Signed Play Store APKs for ARM64 (Android 10+) and ARMv7 (Android 9+). New signing key. Back up your settings before uninstalling P80.1. The .bundle includes both source branches." \
+            v2ray_2.4.5-P81.1_arm64-v8a.apk v2ray_2.4.5-P81.1-android9_armeabi-v7a.apk PattNG-P81.1.bundle PattNG_P81.1_AI_HANDOFF_FA.md
